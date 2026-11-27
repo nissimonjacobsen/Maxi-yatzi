@@ -74,7 +74,8 @@ h2{font-size:21px;margin:22px 0 10px;line-height:1.2}
 .stars{font-size:48px;color:#f0b400;letter-spacing:6px;line-height:1}
 .wl{text-align:left;background:var(--card);border-radius:14px;padding:6px 14px;margin:14px 0}
 .wl p{margin:8px 0;border-bottom:1px solid var(--line);padding-bottom:8px}.wl p:last-child{border:0}
-.wp{position:relative;background:var(--card);border:2px solid var(--line);border-radius:16px;height:190px;touch-action:none;overflow:hidden}
+.playing .scene{height:76px}
+.wp{position:relative;background:var(--bg);border:2px solid var(--line);border-radius:16px;height:170px;margin-top:10px;touch-action:none;overflow:hidden}
 .wp canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .wh{position:absolute;left:14px;top:10px;font-size:14px;opacity:.55;pointer-events:none}
 .row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:8px;margin-top:8px}
@@ -386,7 +387,7 @@ $('lvls').onclick=e=>{const b=e.target.closest('[data-l]');if(b){S.lvl=+b.datase
 $('topics').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const ks=TOP[+b.dataset.t][1];begin(Array.from({length:10},(_,i)=>ks[i%ks.length]).sort(()=>Math.random()-.5))}};
 
 let P=null;
-function show(id){for(const s of['start','play','res'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
+function show(id){document.body.classList.toggle('playing',id==='play');document.querySelector('.scene svg').setAttribute('preserveAspectRatio',id==='play'?'xMidYMid meet':'xMidYMax slice');for(const s of['start','play','res'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
 function begin(keys,sheet=false){if(!S.cur){$('newp').classList.remove('hide');$('pname').focus();$('weakTxt').textContent='Skriv dit navn først, så kan du komme på highscoren.';return}P={keys,sheet,i:0,pts:0,wrong:[],t0:Date.now()};show('play');render()}
 function tick(){if(!P)return;$('clock').textContent='⏱ '+mmss(Math.round((Date.now()-P.t0)/1000))}
 setInterval(tick,1000);
@@ -395,16 +396,16 @@ function render(){
   const n=P.keys.length;$('left').textContent=`Opgave ${P.i+1} af ${n}`;tick();$('hp').style.width=((n-P.i)/n*100)+'%';$('score').textContent=`${P.pts} point`;
   $('msg').textContent='';$('msg').className='msg';
   let h=`<span class="tn">${P.i+1}.</span>${t.p?`<p class="tp">${t.p}</p>`:''}${t.fig||''}`;
-  if(t.kind==='num')h+=`<div class="line"><span>${t.pre}</span><span class="ans" id="a">&nbsp;</span><span>${t.suf||''}</span></div>`;
+  if(t.kind==='num')h+=`<div class="line"><span>${t.pre}</span><span class="ans" id="a">&nbsp;</span><span>${t.suf||''}</span></div><div class="wp${S.keys?' hide':''}" id="wpw"><canvas id="wc"></canvas><span class="wh" id="wh">Skriv dit svar her med fingeren</span></div>`;
   else if(t.pre)h+=`<div class="line">${t.pre}</div>`;
   if(t.kind==='order')h+=`<div class="slots" id="slots"></div>`;
   if(t.kind==='color')h+=`<p class="small" id="cnt" style="text-align:center">Farvet: 0</p>`;
-  $('card').innerHTML=h;controls();const sv=$('card').querySelector('svg.mz');if(t.setup==='ruler')setupRuler(sv);if(t.setup==='cut')setupCut(sv);if(t.setup==='coord')setupCoord(sv);
+  $('card').innerHTML=h;controls();const sv=$('card').querySelector('svg.mz');if(t.setup==='ruler')setupRuler(sv);if(t.setup==='cut')setupCut(sv);requestAnimationFrame(()=>{const c=$('card').getBoundingClientRect(),b=$('ctl').getBoundingClientRect();if(b.bottom>innerHeight||c.top<0)window.scrollBy(0,Math.min(c.top-8,b.bottom-innerHeight+12))});if(t.setup==='coord')setupCoord(sv);
 }
 function controls(){
   const t=P.t;let h='';
   if(t.kind==='num'&&S.keys)h=`<div class="pad">${['1','2','3','4','5','6','7','8','9',',','0','⌫','OK'].map(x=>`<button data-k="${x}" class="${x==='OK'?'go':''}" aria-label="${x==='⌫'?'Slet':x}">${x}</button>`).join('')}</div><button class="lnk" data-k="pen">Skriv med fingeren i stedet</button>`;
-  else if(t.kind==='num')h=`<div class="wp"><canvas id="wc"></canvas><span class="wh" id="wh">Skriv dit svar her med fingeren</span></div><div class="row3"><button class="btn alt" data-k="undoS">Fortryd</button><button class="btn alt" data-k="clr">Visk ud</button><button class="btn" data-k="OK">OK</button></div><p class="small" style="margin:6px 0 0;text-align:center">Står der et forkert tal? Tryk på det for at rette.</p><button class="lnk" data-k="kbd">Brug taster i stedet</button>`;
+  else if(t.kind==='num')h=`<div class="row3" style="margin-top:0"><button class="btn alt" data-k="undoS">Fortryd</button><button class="btn alt" data-k="clr">Visk ud</button><button class="btn" data-k="OK">OK</button></div><p class="small" style="margin:6px 0 0;text-align:center">Står der et forkert tal? Tryk på det for at rette.</p><button class="lnk" data-k="kbd">Brug taster i stedet</button>`;
   else if(t.kind==='choice')h=`<div class="opts">${t.opts.map((o,i)=>`<button class="opt" data-o="${i}" style="${t.big?'font-size:32px':''}">${o}</button>`).join('')}</div>`;
   else if(t.kind==='order')h=`<div class="opts">${t.items.map((o,i)=>`<button class="opt" data-o="${i}">${o}</button>`).join('')}</div><div class="row"><button class="btn alt" data-k="undo">Fortryd</button><button class="btn" data-k="OK">OK</button></div>`;
   else if(t.kind==='pick')h=`<div class="opts">${t.items.map((o,i)=>`<button class="opt" data-o="${i}">${o}</button>`).join('')}</div><button class="btn" data-k="OK">OK</button>`;
@@ -418,7 +419,7 @@ $('ctl').onclick=e=>{
   if(b.dataset.k==='next')return nextTask();
   if(P.done)return;const t=P.t;
   if(t.kind==='num'&&b.dataset.k){const k=b.dataset.k;
-    if(k==='kbd'||k==='pen'){S.keys=k==='kbd';save();P.input='';$('a').innerHTML='&nbsp;';return controls()}
+    if(k==='kbd'||k==='pen'){S.keys=k==='kbd';save();P.input='';$('a').innerHTML='&nbsp;';$('wpw').classList.toggle('hide',S.keys);controls();return $('ctl').scrollIntoView({block:'nearest'})}
     if(k==='undoS'){P.strokes.pop();penDraw();return penRead()}
     if(k==='clr'){P.strokes=[];penDraw();return penRead()}
     if(k==='OK'&&!S.keys&&!P.input){$('msg').textContent='Skriv dit svar først.';return}
@@ -457,7 +458,7 @@ function setupPen(){const cv=$('wc'),dpr=window.devicePixelRatio||1;cv.width=cv.
   const up=()=>{if(!cur)return;if(cur.length===1)cur.push({x:cur[0].x+1,y:cur[0].y+1});cur=null;clearTimeout(P.rt);P.rt=setTimeout(penRead,250)};
   cv.onpointerup=up;cv.onpointercancel=up;penDraw()}
 function penDraw(){const cv=$('wc');if(!cv)return;const c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,W=cv.width/dpr,H=cv.height/dpr;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  c.strokeStyle=getComputedStyle(document.body).getPropertyValue('--line');c.lineWidth=2;c.setLineDash([6,6]);c.beginPath();c.moveTo(10,H*.78);c.lineTo(W-10,H*.78);c.stroke();c.setLineDash([]);
+  c.strokeStyle=getComputedStyle(cv.parentNode).borderTopColor;c.lineWidth=2;c.setLineDash([6,6]);c.beginPath();c.moveTo(10,H*.78);c.lineTo(W-10,H*.78);c.stroke();c.setLineDash([]);
   c.strokeStyle=getComputedStyle(document.body).color;c.lineWidth=6;c.lineCap='round';c.lineJoin='round';
   for(const s of P.strokes){c.beginPath();c.moveTo(s[0].x,s[0].y);for(const q of s)c.lineTo(q.x,q.y);c.stroke()}}
 function penRead(){if(!P||P.done||S.keys)return;P.cand=HW.read(P.strokes,(S.players[S.cur]||{}).hw);P.ci=P.cand.map(()=>0);penShow()}
