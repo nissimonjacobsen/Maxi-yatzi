@@ -75,6 +75,14 @@ h2{font-size:21px;margin:22px 0 10px;line-height:1.2}
 .wl{text-align:left;background:var(--card);border-radius:14px;padding:6px 14px;margin:14px 0}
 .wl p{margin:8px 0;border-bottom:1px solid var(--line);padding-bottom:8px}.wl p:last-child{border:0}
 .playing .scene{height:76px}
+.line.wl2{align-items:center}
+.wbox{position:relative;display:inline-block;height:clamp(92px,24vw,120px);max-width:100%;border:3px solid var(--red);border-bottom-width:5px;border-radius:14px;background:var(--bg);touch-action:none;overflow:hidden;vertical-align:middle}
+.wbox.wrong{opacity:.55}.wbox.wrong::after{content:'';position:absolute;left:8%;right:8%;top:50%;border-top:4px solid var(--red);transform:rotate(-14deg);pointer-events:none}
+.wbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.wbox .wh{left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:30px;opacity:.35}
+.playing .fig:not(.mz){max-height:30vh;width:auto;max-width:100%}
+@media (max-height:700px){.playing .scene{height:56px}}
+.rd .dg{display:inline-block;min-width:1.4em;margin:0 2px;padding:0 4px;border-bottom:3px solid var(--red);color:var(--redd);font:22px 'Mochiy Pop One',sans-serif;cursor:pointer}
 .wp{position:relative;background:var(--bg);border:2px solid var(--line);border-radius:16px;height:170px;margin-top:10px;touch-action:none;overflow:hidden}
 .wp canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .wh{position:absolute;left:14px;top:10px;font-size:14px;opacity:.55;pointer-events:none}
@@ -218,9 +226,11 @@ const G={
 plus:L=>{let a,b;
   if(L>1&&Math.random()<.3){a=rnd(10,L===2?60:400);b=rnd(10,L===2?60:400);const c=rnd(5,a+b-5);return N(`${a} + ${b} − ${c} =`,a+b-c)}
   if(L===1){a=rnd(10,99);b=rnd(10,99)}else if(L===2){if(Math.random()<.5){a=rnd(100,899);b=rnd(10,99)}else{a=rnd(20,99);b=rnd(20,99)}}else{a=rnd(100,999);b=rnd(100,999)}
+  if(Math.random()<.3)return N(`${a} +`,b,{suf:`= ${a+b}`,show:`${a} + ${b} = ${a+b}`});
   return N(`${a} + ${b} =`,a+b)},
 minus:L=>{let a,b;
   if(L===1){a=rnd(20,99);b=rnd(1,a-1)}else if(L===2){if(Math.random()<.5){a=rnd(5,90)*10;b=rnd(1,a/10-1)*10}else{a=rnd(30,99);b=rnd(11,a-1)}}else{a=rnd(200,999);b=rnd(100,a-1)}
+  if(Math.random()<.3)return Math.random()<.5?N(`${a} −`,b,{suf:`= ${a-b}`,show:`${a} − ${b} = ${a-b}`}):N('',a,{suf:`− ${b} = ${a-b}`,show:`${a} − ${b} = ${a-b}`});
   return N(`${a} − ${b} =`,a-b)},
 gange:L=>{let a,b;
   if(L===1){a=pick([2,5,10]);b=rnd(1,10)}else if(L===2){if(Math.random()<.3){a=rnd(2,9)*10;b=rnd(2,9)}else{a=rnd(2,10);b=rnd(1,12)}}else{a=rnd(11,99);b=rnd(2,9)}
@@ -254,11 +264,15 @@ word:L=>{const T=[
   ()=>{const p=L===1?rnd(2,9):rnd(12,95),n=rnd(2,L===3?8:5),y=Math.floor(p*n/100)*100+100;
     return L===1?[`En pil koster ${p} gm. Hvad koster ${n} pile?`,p*n,'gm']:[`Samuraien køber ${n} pile, der koster ${p} gm pr. stk. Han betaler med ${y} gm. Hvor mange gm får han tilbage?`,y-p*n,'gm']}];
   const [p,a,suf]=pick(T)();return N('Svar:',a,{p,suf})},
-lign:L=>{const x=rnd(1,12);let eq,v='x',p='Løs ligningen.';
-  if(L===1){v='□';p='Find tallet, der mangler.';const a=rnd(1,12),t=rnd(0,2);eq=t===0?`□ + ${a} = ${x+a}`:t===1?`${a} + □ = ${x+a}`:`□ − ${Math.min(a,x)} = ${x-Math.min(a,x)}`}
-  else if(L===2){const a=rnd(2,9),b=rnd(1,10);eq=Math.random()<.4?`${a} · x = ${a*x}`:`${a} · x + ${b} = ${a*x+b}`}
-  else{const a=rnd(2,9),t=rnd(0,2);if(t===0){const b=rnd(1,a*x-1||1);eq=`${a}x − ${b} = ${a*x-b}`}else if(t===1){const b=rnd(1,20);eq=`${a}x + ${b} = ${a*x+b}`}else{const b=rnd(1,6);eq=`${a}(x + ${b}) = ${a*(x+b)}`}}
-  return N(`${eq}&nbsp;&nbsp; ${v} =`,x,{p})},
+lign:L=>{const x=rnd(1,12);
+  if(L===1){const a=rnd(1,12),t=rnd(0,2),m=Math.min(a,x),o={p:'Find tallet, der mangler.'};
+    if(t===0)return N('',x,{...o,suf:`+ ${a} = ${x+a}`,show:`${x} + ${a} = ${x+a}`});
+    if(t===1)return N(`${a} +`,x,{...o,suf:`= ${x+a}`,show:`${a} + ${x} = ${x+a}`});
+    return N('',x,{...o,suf:`− ${m} = ${x-m}`,show:`${x} − ${m} = ${x-m}`})}
+  let eq,tip;
+  if(L===2){const a=rnd(2,9),b=rnd(1,10);if(Math.random()<.4){eq=`${a} · x = ${a*x}`;tip=`${a} gange hvilket tal giver ${a*x}?`}else{eq=`${a} · x + ${b} = ${a*x+b}`;tip=`Træk først ${b} fra ${a*x+b}. Så er ${a} gange x lig med resten.`}}
+  else{const a=rnd(2,9),t=rnd(0,2);if(t===0){const b=rnd(1,a*x-1||1);eq=`${a}x − ${b} = ${a*x-b}`;tip=`${a}x betyder ${a} gange x. Læg først ${b} til.`}else if(t===1){const b=rnd(1,20);eq=`${a}x + ${b} = ${a*x+b}`;tip=`${a}x betyder ${a} gange x. Træk først ${b} fra.`}else{const b=rnd(1,6);eq=`${a}(x + ${b}) = ${a*(x+b)}`;tip=`Del først ${a*(x+b)} med ${a}.`}}
+  return N('x =',x,{top:eq,p:`x er et tal, du skal finde. Hvad er x?<br><span class="small">Tip: ${tip}</span>`,show:`x = ${x}`})},
 klok:L=>{let h,n,later=true;
   if(L===1){h=rnd(6,14);n=rnd(1,5)}else if(L===2){if(Math.random()<.3){later=false;h=rnd(12,20);n=rnd(2,9)}else{h=rnd(6,14);n=rnd(2,9)}}else{h=rnd(0,23);n=rnd(3,12);later=Math.random()<.6}
   const res=((h+(later?n:-n))%24+24)%24;
@@ -338,6 +352,7 @@ let S={lvl:2,players:{},cur:null,hs:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('samu-dojo-2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('samu-dojo-2',JSON.stringify(S))}catch(e){}};
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const weakList=M=>Object.entries(M.weak||{}).filter(x=>x[1]>0&&TOP.some(t=>t[0]===x[0])).sort((a,b)=>b[1]-a[1]);
 const me=()=>S.players[S.cur]||{total:0,best:null,weak:{}};
 const mmss=s=>Math.floor(s/60)+':'+p2(s%60);
 const rankHs=()=>[...S.hs].sort((a,b)=>b.pts-a.pts||a.secs-b.secs);
@@ -379,9 +394,8 @@ function drawStart(){
   $('topics').innerHTML=TOP.map((t,i)=>`<button class="chip" data-t="${i}">${t[0]}</button>`).join('');
   let r=RANKS[0],n=null;for(const x of RANKS){if(M.total>=x[0])r=x;else{n=x;break}}
   $('rank').textContent=r[1];$('sTot').textContent=M.total;$('sBest').textContent=M.best==null?'–':M.best+'/20';$('sNext').textContent=n?n[0]-M.total:'–';
-  const w=Object.entries(M.weak).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const w=weakList(M);
   $('weakTxt').textContent=w.length?'Svære emner lige nu: '+w.slice(0,3).map(x=>x[0]).join(', ')+'.':'Ingen svære emner endnu – flot!';
-  $('weakGo').disabled=!w.length;
 }
 $('snd').onclick=()=>{S.sound=S.sound===false;save();drawStart();if(S.sound)SFX.ok()};
 $('players').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;if(b.dataset.p){S.cur=b.dataset.p;save();drawStart()}else{$('newp').classList.remove('hide');$('pname').focus()}};
@@ -399,16 +413,21 @@ function render(){
   const n=P.keys.length;$('left').textContent=`Opgave ${P.i+1} af ${n}`;tick();$('hp').style.width=((n-P.i)/n*100)+'%';$('score').textContent=`${P.pts} point`;
   $('msg').textContent='';$('msg').className='msg';
   let h=`<span class="tn">${P.i+1}.</span>${t.p?`<p class="tp">${t.p}</p>`:''}${t.fig||''}`;
-  if(t.kind==='num')h+=`<div class="line"><span>${t.pre}</span><span class="ans" id="a">&nbsp;</span><span>${t.suf||''}</span></div><div class="wp${S.keys?' hide':''}" id="wpw"><canvas id="wc"></canvas><span class="wh" id="wh">Skriv dit svar her med fingeren</span></div>`;
+  if(t.kind==='num')h+=`<div id="numw">${numLine(t)}</div>`;
   else if(t.pre)h+=`<div class="line">${t.pre}</div>`;
   if(t.kind==='order')h+=`<div class="slots" id="slots"></div>`;
   if(t.kind==='color')h+=`<p class="small" id="cnt" style="text-align:center">Farvet: 0</p>`;
   $('card').innerHTML=h;controls();const sv=$('card').querySelector('svg.mz');if(t.setup==='ruler')setupRuler(sv);if(t.setup==='cut')setupCut(sv);requestAnimationFrame(()=>{const c=$('card').getBoundingClientRect(),b=$('ctl').getBoundingClientRect();if(b.bottom>innerHeight||c.top<0)window.scrollBy(0,Math.min(c.top-8,b.bottom-innerHeight+12))});if(t.setup==='coord')setupCoord(sv);
 }
+function numLine(t){
+  const top=t.top?`<div class="line">${t.top}</div>`:'';
+  if(S.keys)return top+`<div class="line"><span>${t.pre}</span><span class="ans" id="a">&nbsp;</span><span>${t.suf||''}</span></div>`;
+  const n=fmt(t.ans).length,w=Math.max(104,n*40+44);
+  return top+`<div class="line wl2"><span>${t.pre}</span><span class="wbox" id="wpw" style="width:${w}px"><canvas id="wc"></canvas><span class="wh" id="wh">✎</span></span><span>${t.suf||''}</span></div>`}
 function controls(){
   const t=P.t;let h='';
   if(t.kind==='num'&&S.keys)h=`<div class="pad">${['1','2','3','4','5','6','7','8','9',',','0','⌫','OK'].map(x=>`<button data-k="${x}" class="${x==='OK'?'go':''}" aria-label="${x==='⌫'?'Slet':x}">${x}</button>`).join('')}</div><button class="lnk" data-k="pen">Skriv med fingeren i stedet</button>`;
-  else if(t.kind==='num')h=`<div class="row3" style="margin-top:0"><button class="btn alt" data-k="undoS">Fortryd</button><button class="btn alt" data-k="clr">Visk ud</button><button class="btn" data-k="OK">OK</button></div><p class="small" style="margin:6px 0 0;text-align:center">Står der et forkert tal? Tryk på det for at rette.</p><button class="lnk" data-k="kbd">Brug taster i stedet</button>`;
+  else if(t.kind==='num')h=`<div class="row3" style="margin-top:0"><button class="btn alt" data-k="undoS">Fortryd</button><button class="btn alt" data-k="clr">Visk ud</button><button class="btn" data-k="OK">OK</button></div><button class="lnk" data-k="kbd">Brug taster i stedet</button>`;
   else if(t.kind==='choice')h=`<div class="opts">${t.opts.map((o,i)=>`<button class="opt" data-o="${i}" style="${t.big?'font-size:32px':''}">${o}</button>`).join('')}</div>`;
   else if(t.kind==='order')h=`<div class="opts">${t.items.map((o,i)=>`<button class="opt" data-o="${i}">${o}</button>`).join('')}</div><div class="row"><button class="btn alt" data-k="undo">Fortryd</button><button class="btn" data-k="OK">OK</button></div>`;
   else if(t.kind==='pick')h=`<div class="opts">${t.items.map((o,i)=>`<button class="opt" data-o="${i}">${o}</button>`).join('')}</div><button class="btn" data-k="OK">OK</button>`;
@@ -422,7 +441,7 @@ $('ctl').onclick=e=>{
   if(b.dataset.k==='next')return nextTask();
   if(P.done)return;const t=P.t;
   if(t.kind==='num'&&b.dataset.k){const k=b.dataset.k;
-    if(k==='kbd'||k==='pen'){S.keys=k==='kbd';save();P.input='';$('a').innerHTML='&nbsp;';$('wpw').classList.toggle('hide',S.keys);controls();return $('ctl').scrollIntoView({block:'nearest'})}
+    if(k==='kbd'||k==='pen'){S.keys=k==='kbd';save();P.input='';$('numw').innerHTML=numLine(t);controls();return $('ctl').scrollIntoView({block:'nearest'})}
     if(k==='undoS'){P.strokes.pop();penDraw();return penRead()}
     if(k==='clr'){P.strokes=[];penDraw();return penRead()}
     if(k==='OK'&&!S.keys&&!P.input){$('msg').textContent='Skriv dit svar først.';return}
@@ -446,7 +465,8 @@ $('ctl').onclick=e=>{
   if(t.kind==='cut'){if(b.dataset.k==='rot'){P.rot&&P.rot();return}if(b.dataset.k==='undo')divUndo();else if(b.dataset.k==='OK'){const ls=divLines();if(!ls.length){$('msg').textContent='Tegn mindst én streg mellem to punkter.';return}const r=pieces(t,ls);return judge(r.ok,`${r.n} ${r.n===1?'del':'dele'}${r.n===t.n&&!r.ok?' (ikke lige store)':''}`)}return}
   if(t.kind==='color'){const c=$('card').querySelectorAll('.cell.on').length;return judge(c===t.ans,`${c} felter`)}
 };
-$('card').onclick=e=>{const d=e.target.closest('.dg');if(d&&P&&!P.done&&P.cand&&P.cand.length){const g=+d.dataset.g;P.ci[g]=(P.ci[g]+1)%P.cand[g].length;return penShow()}const c=e.target.closest('.cell');if(!c||!P||P.done)return;c.classList.toggle('on');$('cnt').textContent='Farvet: '+$('card').querySelectorAll('.cell.on').length};
+$('msg').onclick=e=>{const d=e.target.closest('.dg');if(d&&P&&!P.done&&P.cand&&P.cand.length){const g=+d.dataset.g;P.ci[g]=(P.ci[g]+1)%P.cand[g].length;penShow()}};
+$('card').onclick=e=>{const c=e.target.closest('.cell');if(!c||!P||P.done)return;c.classList.toggle('on');$('cnt').textContent='Farvet: '+$('card').querySelectorAll('.cell.on').length};
 function press(k){
   if(k==='OK'){if(P.input===''||P.input===',')return;const v=Number(P.input.replace(',','.'));return judge(Math.abs(v-P.t.ans)<1e-6,P.input)}
   if(k==='⌫')P.input=P.input.slice(0,-1);
@@ -461,12 +481,12 @@ function setupPen(){const cv=$('wc'),dpr=window.devicePixelRatio||1;cv.width=cv.
   const up=()=>{if(!cur)return;if(cur.length===1)cur.push({x:cur[0].x+1,y:cur[0].y+1});cur=null;clearTimeout(P.rt);P.rt=setTimeout(penRead,250)};
   cv.onpointerup=up;cv.onpointercancel=up;penDraw()}
 function penDraw(){const cv=$('wc');if(!cv)return;const c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,W=cv.width/dpr,H=cv.height/dpr;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  c.strokeStyle=getComputedStyle(cv.parentNode).borderTopColor;c.lineWidth=2;c.setLineDash([6,6]);c.beginPath();c.moveTo(10,H*.78);c.lineTo(W-10,H*.78);c.stroke();c.setLineDash([]);
+  
   c.strokeStyle=getComputedStyle(document.body).color;c.lineWidth=6;c.lineCap='round';c.lineJoin='round';
   for(const s of P.strokes){c.beginPath();c.moveTo(s[0].x,s[0].y);for(const q of s)c.lineTo(q.x,q.y);c.stroke()}}
 function penRead(){if(!P||P.done||S.keys)return;P.cand=HW.read(P.strokes,(S.players[S.cur]||{}).hw);P.ci=P.cand.map(()=>0);penShow()}
 function penShow(){P.input=P.cand.map((c,i)=>c[P.ci[i]]).join('');
-  $('a').innerHTML=P.input?P.input.split('').map((ch,i)=>`<span class="dg" data-g="${i}">${ch}</span>`).join(''):'&nbsp;'}
+  $('msg').className='msg rd';$('msg').innerHTML=P.input?'Jeg læser: '+P.input.split('').map((ch,i)=>`<span class="dg" data-g="${i}">${ch}</span>`).join('')+' <span class="small">(tryk for at rette)</span>':''}
 const pt=(svg,e)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
 function setupRuler(svg,x0=5,y0=135,onTap=null){const g=svg.querySelector('.rul');let rx=x0,ry=y0,ra=0,st=null;const th0=Math.atan2(25,340)*180/Math.PI;
   const setR=()=>g.setAttribute('transform',`translate(${rx.toFixed(1)},${ry.toFixed(1)}) rotate(${ra.toFixed(1)})`);setR();
@@ -514,9 +534,9 @@ function judge(ok,given){
   else{M.weak[tp]=(M.weak[tp]||0)+2;save();
     if(t.kind==='coord'){const L=$('card').querySelector('.kl');L.innerHTML+=[...t.pts,t.pts[0]].slice(1).map((q,i,a)=>{const p=i?a[i-1]:t.pts[0];return`<line class="solc" x1="${KX(p[0])}" y1="${KY(p[1])}" x2="${KX(q[0])}" y2="${KY(q[1])}"/>`}).join('')}
     if(t.kind==='cut'){const L=$('card').querySelector('.cuts');L.innerHTML+=t.sh.sol.map(c=>`<line class="solc" x1="${c[0]}" y1="${c[1]}" x2="${c[2]}" y2="${c[3]}"/>`).join('')}
-    P.wrong.push({n:P.i+1,q:strip((t.p||'')+' '+(t.kind==='num'?t.pre:'')),given,show:t.show});
+    P.wrong.push({n:P.i+1,q:strip((t.p||'').replace(/<br>.*$/,'')+' '+(t.kind==='num'?(t.top?t.top+'. ':'')+t.pre+(t.suf&&/=/.test(t.suf)?' ? '+t.suf:''):'')),given,show:t.show});
     $('msg').innerHTML=(t.kind==='num'&&given!=='sprunget over'?`Du skrev ${esc(given)}. `:'')+`Rigtigt svar: ${t.show}`;$('msg').className='msg no';anim('sam','shake');SFX.no();
-    if(t.kind==='num'){const a=$('a');a.style.textDecoration='line-through';a.textContent=given==='sprunget over'?'–':given}
+    if(t.kind==='num'){const a=$('a');if(a){a.style.textDecoration='line-through';a.textContent=given==='sprunget over'?'–':given}const w=$('wpw');if(w)w.classList.add('wrong')}
     $('ctl').innerHTML=`<button class="btn" data-k="next">Videre</button>`}
 }
 function nextTask(){if(!P)return;P.i++;if(P.i>=P.keys.length)finish();else render()}
@@ -540,7 +560,7 @@ document.addEventListener('keydown',e=>{if(!P)return;
   if(P.t.kind==='num'){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key===','||e.key==='.')press(',');else if(e.key==='Backspace')press('⌫');else if(e.key==='Enter'){e.preventDefault();press('OK')}}});
 $('sheet').onclick=()=>begin(SHEET,true);
 $('mix').onclick=()=>begin(shuffle([...SHEET]).slice(0,10));
-$('weakGo').onclick=()=>{const w=Object.entries(me().weak).filter(x=>x[1]>0);if(!w.length)return;const pool=[];for(const [tp,c] of w){const ks=TOP.find(t=>t[0]===tp)[1];for(let i=0;i<Math.min(c,6);i++)pool.push(pick(ks))}begin(Array.from({length:10},()=>pick(pool)))};
+$('weakGo').onclick=()=>{if(!S.cur)return begin([]);const w=weakList(me());if(!w.length){$('weakTxt').textContent='Du har ingen svære emner endnu. Regn nogle opgaver først – dem du svarer forkert på, kommer her.';$('weakTxt').scrollIntoView({block:'center'});return}const pool=[];for(const [tp,c] of w){const ks=TOP.find(t=>t[0]===tp)[1];for(let i=0;i<Math.min(c,6);i++)pool.push(pick(ks))}begin(Array.from({length:10},()=>pick(pool)))};
 $('home').onclick=()=>show('start');
 $('quit').onclick=()=>{if(P&&P.i>0){P.keys=P.keys.slice(0,P.i);P.sheet=false;finish()}else{P=null;show('start')}};
 $('skip').onclick=()=>{if(!P||P.done)return;judge(false,'sprunget over')};
