@@ -42,8 +42,8 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .big .pic>div{position:absolute;inset:0}
 /* kategorier */
 #cats{background:linear-gradient(#ffe9a8,#ffd36b)}
-.cgrid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,44vw),1fr));gap:16px;padding:6px 16px 22px;align-content:center;max-width:980px;margin:0 auto;width:100%}
-.cat{border:5px solid var(--ink);border-radius:28px;box-shadow:0 7px 0 var(--ink);cursor:pointer;aspect-ratio:1;padding:10px;position:relative;overflow:hidden}
+.cgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols,2),var(--cs,150px));gap:16px;padding:6px 16px 22px;align-content:center;justify-content:center;width:100%}
+.cat{border:5px solid var(--ink);border-radius:28px;box-shadow:0 7px 0 var(--ink);cursor:pointer;width:var(--cs,150px);height:var(--cs,150px);padding:10px;position:relative;overflow:hidden}
 .cat:active{transform:translateY(4px);box-shadow:0 3px 0 var(--ink)}
 .cat .one{position:absolute;inset:12%}
 .cat .four{position:absolute;inset:8%;display:grid;grid-template-columns:1fr 1fr;gap:4%}
@@ -343,38 +343,44 @@ const svg=(id,cls='')=>`<svg class="fig ${cls}" viewBox="0 0 200 200" aria-hidde
 const byId=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
 const CATS=[['gaard','Dyr på gården',['ko','gris','faar','hund']],['vild','Vilde dyr',['loeve','elefant','abe','froe']],['trafik','Biler, tog og fly',['bil','tog','fly','brandbil']],['musik','Musik',['tromme','guitar','trompet','xylofon']],['alle','Det hele',['ko','elefant','bil','tromme']]];
 const CATBG={gaard:'w-gaard',vild:'w-vild',trafik:'w-trafik',musik:'w-musik',alle:'w-alle'};
-let ST={voice:1,rot:1,n:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
+let ST={voice:1,rot:0,n:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('figurspil',JSON.stringify(ST))}catch(e){}};
 let mode='lyt',cat='gaard',busy=false,stars=0,wins=0;
+// gen tælles op ved hvert skærmskift: gamle callbacks (tale, timere) gør intet bagefter
+let gen=0;
 
 /* ---------- lyd ---------- */
 let AU=null,NB=null,BUF={};
 function ac(){try{if(!AU){AU=new (window.AudioContext||window.webkitAudioContext)();NB=AU.createBuffer(1,AU.sampleRate*2,AU.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   for(const k in SNDS){const b=atob(SNDS[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);AU.decodeAudioData(u.buffer).then(x=>{BUF[k]=x}).catch(()=>{})}}
   if(AU.state==='suspended')AU.resume().catch(()=>{})}catch(e){AU=null}return AU}
+let BUS=null;
+function out(a){if(!BUS){BUS=a.createGain();BUS.connect(a.destination)}return BUS}
+// stop al igangværende og planlagt lyd
+function hush(){if(BUS&&AU){const b=BUS;try{b.gain.setTargetAtTime(0,AU.currentTime,.02)}catch(e){}setTimeout(()=>{try{b.disconnect()}catch(e){}},250)}BUS=null}
 function unlock(){const a=ac();if(!a)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,22050);s.connect(a.destination);s.start(0)}catch(e){}}
 for(const ev of['pointerup','touchend','click','keydown'])document.addEventListener(ev,unlock,{capture:true,passive:true});
 function play(fn){const a=ac();if(!a)return;const go=()=>{try{fn(a,a.currentTime+.03)}catch(e){}};a.state==='running'?go():a.resume().then(go).catch(()=>{})}
 function env(a,g,t,peak,att,dur,rel){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+att);g.gain.setValueAtTime(peak,t+att+dur);g.gain.exponentialRampToValueAtTime(.0001,t+att+dur+rel)}
-function osc(a,type,f,t,len,peak,att=.01,rel=.2,dst){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);env(a,g,t,peak,att,len,rel);o.connect(g);g.connect(dst||a.destination);o.start(t);o.stop(t+att+len+rel+.05);return o}
-function noise(a,t,dur,f,q,peak,type='bandpass'){const s=a.createBufferSource();s.buffer=NB;const fl=a.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=a.createGain();env(a,g,t,peak,.003,dur,.06);s.connect(fl);fl.connect(g);g.connect(a.destination);s.start(t,Math.random());s.stop(t+dur+.2)}
+function osc(a,type,f,t,len,peak,att=.01,rel=.2,dst){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);env(a,g,t,peak,att,len,rel);o.connect(g);g.connect(dst||out(a));o.start(t);o.stop(t+att+len+rel+.05);return o}
+function noise(a,t,dur,f,q,peak,type='bandpass'){const s=a.createBufferSource();s.buffer=NB;const fl=a.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=a.createGain();env(a,g,t,peak,.003,dur,.06);s.connect(fl);fl.connect(g);g.connect(out(a));s.start(t,Math.random());s.stop(t+dur+.2)}
 const SYN={
- tromme(a,t){[[0,110],[.28,110],[.56,150],[.7,150],[.84,90]].forEach(([d,f])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.setValueAtTime(f*1.6,t+d);o.frequency.exponentialRampToValueAtTime(f*.6,t+d+.18);env(a,g,t+d,.9,.004,.02,.28);o.connect(g);g.connect(a.destination);o.start(t+d);o.stop(t+d+.4);noise(a,t+d,.03,1800,.7,.25)})},
+ tromme(a,t){[[0,110],[.28,110],[.56,150],[.7,150],[.84,90]].forEach(([d,f])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.setValueAtTime(f*1.6,t+d);o.frequency.exponentialRampToValueAtTime(f*.6,t+d+.18);env(a,g,t+d,.9,.004,.02,.28);o.connect(g);g.connect(out(a));o.start(t+d);o.stop(t+d+.4);noise(a,t+d,.03,1800,.7,.25)})},
  guitar(a,t){[98,123.5,146.8,196,246.9,392].forEach((f,i)=>{const sr=a.sampleRate,len=sr*1.8|0,b=a.createBuffer(1,len,sr),d=b.getChannelData(0),N=Math.round(sr/f),r=new Float32Array(N);for(let k=0;k<N;k++)r[k]=Math.random()*2-1;
-   for(let k=0,p=0;k<len;k++){const nx=(p+1)%N;d[k]=r[p];r[p]=(r[p]+r[nx])*.4985;p=nx}const s=a.createBufferSource(),g=a.createGain();g.gain.value=.22;s.buffer=b;s.connect(g);g.connect(a.destination);s.start(t+i*.035)})},
+   for(let k=0,p=0;k<len;k++){const nx=(p+1)%N;d[k]=r[p];r[p]=(r[p]+r[nx])*.4985;p=nx}const s=a.createBufferSource(),g=a.createGain();g.gain.value=.22;s.buffer=b;s.connect(g);g.connect(out(a));s.start(t+i*.035)})},
  xylofon(a,t){[523,659,784,1047,784,1047].forEach((f,i)=>{const d=t+i*.17;osc(a,'sine',f,d,.01,.45,.003,.45);osc(a,'sine',f*4,d,.005,.08,.002,.08)})},
- trompet(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=2400;L.connect(a.destination);[[0,392,.13],[.2,392,.13],[.4,523,.7]].forEach(([d,f,len])=>{const o=osc(a,'sawtooth',f,t+d,len,.22,.03,.12,L);if(len>.5){const v=a.createOscillator(),vg=a.createGain();v.frequency.value=6;vg.gain.value=6;v.connect(vg);vg.connect(o.frequency);v.start(t+d+.2);v.stop(t+d+1)}})},
+ trompet(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=2400;L.connect(out(a));[[0,392,.13],[.2,392,.13],[.4,523,.7]].forEach(([d,f,len])=>{const o=osc(a,'sawtooth',f,t+d,len,.22,.03,.12,L);if(len>.5){const v=a.createOscillator(),vg=a.createGain();v.frequency.value=6;vg.gain.value=6;v.connect(vg);vg.connect(o.frequency);v.start(t+d+.2);v.stop(t+d+1)}})},
  klokke(a,t){[[0,659],[.55,523]].forEach(([d,f])=>[1,2,2.4,3,4.2,5.4].forEach((r,i)=>osc(a,'sine',f*r,t+d,.01,.35/(i+1),.002,1.6/(1+i*.4))))},
  rasleaeg(a,t){for(let i=0;i<8;i++)noise(a,t+i*.13,.05,6500,.6,i%2?.35:.6,'highpass')},
- brandbil(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=1800;L.connect(a.destination);for(let i=0;i<4;i++)osc(a,'square',i%2?587:440,t+i*.38,.3,.12,.02,.05,L)},
- skib(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=420;L.connect(a.destination);[82,123].forEach(f=>{const o=osc(a,'sawtooth',f,t,1.4,.35,.12,.35,L);o.frequency.linearRampToValueAtTime(f*.94,t+1.8)})},
+ brandbil(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=1800;L.connect(out(a));for(let i=0;i<4;i++)osc(a,'square',i%2?587:440,t+i*.38,.3,.12,.02,.05,L)},
+ skib(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=420;L.connect(out(a));[82,123].forEach(f=>{const o=osc(a,'sawtooth',f,t,1.4,.35,.12,.35,L);o.frequency.linearRampToValueAtTime(f*.94,t+1.8)})},
  pop(a,t){const o=osc(a,'sine',660,t,.05,.35,.005,.12);o.frequency.exponentialRampToValueAtTime(1320,t+.12)},
  boing(a,t){const o=osc(a,'sine',320,t,.15,.25,.01,.15);o.frequency.exponentialRampToValueAtTime(170,t+.3)},
  tada(a,t){[523,659,784,1047].forEach((f,i)=>osc(a,'triangle',f,t+i*.11,i===3?.5:.06,.22,.01,.3))},
  klap(a,t){for(let i=0;i<70;i++){const d=t+Math.random()*2.4,v=.35*(.4+.6*Math.sin(Math.PI*Math.min(1,(d-t)/2.4*1.2)));for(let k=0;k<3;k++)noise(a,d+k*.009,.02,900+Math.random()*900,.9,v*(k===2?1:.6))}}
 };
 function sfx(n){play((a,t)=>SYN[n](a,t))}
-function sound(it){play((a,t)=>{if(SYN[it.id])return SYN[it.id](a,t);const b=BUF[it.id];if(!b)return;for(let r=0;r<it.rep;r++){const s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(t+r*(b.duration+.12))}})}
+function sound(it){play((a,t)=>{if(SYN[it.id])return SYN[it.id](a,t);const b=BUF[it.id];if(!b)return;for(let r=0;r<it.rep;r++){const s=a.createBufferSource();s.buffer=b;s.connect(out(a));s.start(t+r*(b.duration+.12))}})}
 const sndLen=it=>SYN[it.id]?1.4:BUF[it.id]?BUF[it.id].duration*it.rep+.3:1;
 
 /* ---------- tale ---------- */
@@ -388,23 +394,25 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const praise=it=>it.ord?`${cap(it.be)} siger ${it.ord}!`:`Det er ${it.ub}!`;
 
 /* ---------- skærme ---------- */
-function show(id){for(const s of['home','cats','lyt','puzS'])$(s).classList.toggle('hide',s!==id);try{speechSynthesis.cancel()}catch(e){}}
+function show(id){gen++;tapTok++;hush();const pt=$('party');pt.classList.add('hide');pt.innerHTML='';for(const s of['home','cats','lyt','puzS'])$(s).classList.toggle('hide',s!==id);try{speechSynthesis.cancel()}catch(e){}if(id==='cats')catLayout()}
+// kategorierne skal altid kunne ses uden at scrolle (også liggende telefon)
+function catLayout(){const g=$('cgrid'),sec=$('cats'),n=g.children.length,W=g.clientWidth-32,H=sec.clientHeight-sec.querySelector('.bar').offsetHeight-28-8;if(!n||W<=0||H<=0)return;let best=[0,1];for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cs=Math.min((W-(c-1)*16)/c,(H-(r-1)*16)/r);if(cs>best[0])best=[cs,c]}g.style.setProperty('--cs',Math.floor(Math.min(best[0],320))+'px');g.style.setProperty('--cols',best[1])}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(b){busy=false;show(b.dataset.back)}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 $('homeLyt').innerHTML=svg('ko');$('homePuz').innerHTML=`<div>${svg('elefant','sil')}</div><div style="transform:translate(18%,22%) rotate(-14deg) scale(.62)">${svg('elefant')}</div>`;
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;say(mode==='lyt'?'Hvem siger?':'Puslespil');show('cats')});
 $('cgrid').innerHTML=CATS.map(([k,n,ic])=>`<button class="cat ${CATBG[k]}" data-cat="${k}" aria-label="${n}">${k==='alle'?`<div class="four">${ic.map(i=>`<div>${svg(i)}</div>`).join('')}</div>`:`<div class="one">${svg(ic[0])}</div>`}</button>`).join('');
-$('cgrid').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;stars=0;wins=0;const n=CATS.find(c=>c[0]===cat)[1];
+$('cgrid').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;stars=0;wins=0;PZ=null;const n=CATS.find(c=>c[0]===cat)[1];
   const w=CATBG[cat];for(const s of['lyt','puzS'])$(s).className='screen hide '+w;
-  if(mode==='lyt'){show('lyt');drawStars();say(n,()=>lytRound())}else{show('puzS');drawStars();say(n);newBoard()}};
+  if(mode==='lyt'){show('lyt');drawStars();const g=gen;say(n,()=>{if(g===gen)lytRound()})}else{show('puzS');drawStars();say(n);newBoard()}};
 const pool=()=>ITEMS.filter(i=>cat==='alle'||i.cat===cat);
 const nPick=()=>ST.n?ST.n:(wins<1?2:3);
 const STAR='<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8Z" fill="F" stroke="#2a2a2a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 function drawStars(){const h=Array.from({length:5},(_,i)=>`<b>${STAR.replace('F',i<stars?'#ffcf4a':'#fff')}</b>`).join('');$('starsL').innerHTML=h;$('starsP').innerHTML=h}
-function addStar(cb){stars++;drawStars();if(stars>=5){stars=0;wins++;setTimeout(()=>party(()=>{drawStars();cb()}),700)}else cb()}
+function addStar(cb){const g=gen;stars++;drawStars();if(stars>=5){stars=0;wins++;setTimeout(()=>{if(g===gen)party(()=>{if(g===gen){drawStars();cb()}})},700)}else cb()}
 
 /* ---------- Hvem siger? ---------- */
-let target=null,last=null,choices=[];
+let target=null,last=null,choices=[],tapTok=0,lastWrong=0;
 function cardSize(n){const W=innerWidth,H=innerHeight-190;const cols=n<=2?(W>H*1.2?2:(W<520?1:2)):(W>H?n:(n===4?2:(W<520?2:3)));const rows=Math.ceil(n/cols);return Math.max(110,Math.min((W-40-(cols-1)*24)/cols,(H-(rows-1)*24)/rows,340))}
 function lytRound(){if($('lyt').classList.contains('hide'))return;const P=pool(),n=Math.min(nPick(),P.length);
   do{target=P[rnd(P.length)]}while(P.length>1&&target===last);last=target;
@@ -413,39 +421,49 @@ function lytRound(){if($('lyt').classList.contains('hide'))return;const P=pool()
   $('cards').style.setProperty('--cs',cardSize(n)+'px');
   $('cards').innerHTML=choices.map((c,i)=>`<button class="card" data-i="${i}" aria-label="${c.ub}"><div class="idle" style="animation-delay:-${i*.7}s">${svg(c.id)}</div></button>`).join('');
   busy=false;prompt()}
-function prompt(){$('spk').classList.add('pulse');const q=target.cat==='gaard'||target.cat==='vild'?'Hvem siger sådan?':'Hvad lyder sådan?';say(q,()=>{sound(target);setTimeout(()=>$('spk').classList.remove('pulse'),sndLen(target)*1000)})}
+function prompt(){const g=gen,t=tapTok;$('spk').classList.add('pulse');const q=target.cat==='gaard'||target.cat==='vild'?'Hvem siger sådan?':'Hvad lyder sådan?';say(q,()=>{if(g!==gen||t!==tapTok){$('spk').classList.remove('pulse');return}sound(target);setTimeout(()=>$('spk').classList.remove('pulse'),sndLen(target)*1000)})}
 $('spk').onclick=()=>{if(target)prompt()};
 $('cards').onclick=e=>{const b=e.target.closest('.card');if(!b||busy)return;const it=choices[+b.dataset.i];
   b.classList.remove('hop','wig');void b.offsetWidth;
-  if(it===target){busy=true;b.classList.add('hop','good');sound(it);setTimeout(()=>say('Ja! '+praise(it),()=>addStar(()=>setTimeout(lytRound,400))),sndLen(it)*1000)}
-  else{b.classList.add('wig');sfx('boing');say(praise(it),()=>{if(!busy)setTimeout(()=>sound(target),300)})}};
-addEventListener('resize',()=>{if(!$('lyt').classList.contains('hide')&&choices.length)$('cards').style.setProperty('--cs',cardSize(choices.length)+'px');if(!$('puzS').classList.contains('hide'))layout()});
+  const g=gen,t=++tapTok;
+  if(it===target){busy=true;hush();b.classList.add('hop','good');sound(it);setTimeout(()=>{if(g===gen)say('Ja! '+praise(it),()=>{if(g===gen)addStar(()=>setTimeout(()=>{if(g===gen)lytRound()},400))})},sndLen(it)*1000)}
+  else{// mange hurtige tryk: kun ét forkert svar pr. 600 ms, og kun det seneste gentager lyden
+   const now=Date.now();if(now-lastWrong<600){tapTok--;return}lastWrong=now;
+   hush();b.classList.add('wig');sfx('boing');say(praise(it),()=>{if(g===gen&&t===tapTok&&!busy)setTimeout(()=>{if(g===gen&&t===tapTok&&!busy)sound(target)},300)})}};
+addEventListener('resize',()=>{if(!$('cats').classList.contains('hide'))catLayout();if(!$('lyt').classList.contains('hide')&&choices.length)$('cards').style.setProperty('--cs',cardSize(choices.length)+'px');if(!$('puzS').classList.contains('hide'))layout()});
 
 /* ---------- Puslespil ---------- */
 let PZ=null;
-function newBoard(){busy=false;const P=pool(),n=Math.min(nPick(),P.length,4);let set;
+function newBoard(){busy=false;const P=pool(),pz=$('puz'),n=fitN(Math.min(nPick(),P.length,4),pz.clientWidth,pz.clientHeight);let set;
   for(let k=0;k<20;k++){set=shuffle([...P]).slice(0,n);if(cat!=='alle'||new Set(set.map(s=>s.cat)).size===set.length||k>10)break}
   const rot=ST.rot&&wins+(PZ?PZ.boards:0)>0;
   PZ={boards:(PZ?PZ.boards:0)+1,items:set,pieces:shuffle(set.map((it,i)=>({it,i,a:rot?[-90,-45,45,90,135][rnd(5)]:0,x:0,y:0,done:false,fails:0})))};
   const c=$('puz');c.innerHTML=`<div class="board" id="board"></div>`+set.map((it,i)=>`<div class="hole" id="h${i}">${svg(it.id,'sil')}</div>`).join('')+PZ.pieces.map((p,k)=>`<div class="piece" id="p${p.i}" data-i="${p.i}">${svg(p.it.id)}</div>`).join('');
   layout(true)}
-function layout(first){if(!PZ)return;const c=$('puz'),W=c.clientWidth,H=c.clientHeight,n=PZ.items.length,land=W>H*1.15;
-  let S=Math.floor(Math.min(land?Math.min((W*.62-30)/n,H*.62):Math.min((W-40)/n-10,H*.36),260));
-  if(land){const tw0=W-(14+n*(S+14)+20)-20,c0=Math.max(1,Math.floor(tw0/(S+10))),r0=Math.ceil(n/c0);if(r0*(S+12)>H-20)S=Math.floor(Math.min(S,(H-20)/r0-12,tw0-10))}
-  PZ.S=S;
-  const bx=land?14:Math.max(10,(W-(n*(S+14)+20))/2),bw=land?n*(S+14)+20:n*(S+14)+20,by=land?(H-S-40)/2:10,bh=S+28;
-  Object.assign($('board').style,{left:bx+'px',top:by+'px',width:bw+'px',height:bh+'px'});
-  PZ.items.forEach((it,i)=>{const hx=bx+16+i*(S+14),hy=by+14;Object.assign($('h'+i).style,{left:hx+'px',top:hy+'px',width:S+'px',height:S+'px'});PZ.items[i].hx=hx+S/2;PZ.items[i].hy=hy+S/2});
-  const tx0=land?bx+bw+10:10,tw=land?W-tx0-10:W-20,ty0=land?10:by+bh+16,th=land?H-20:H-ty0-10;
-  const cols=land?Math.max(1,Math.floor(tw/(S+10))):Math.min(n,Math.max(1,Math.floor(tw/(S+6))));const rows=Math.ceil(n/cols);
+// Bræt og bakke deles om skærmen (stående: over/under, liggende: side om side).
+// Hullerne og brikkerne lægges i gitre, så brikkerne bliver så store som muligt.
+const MINS=110;
+function grid(n,w,h,gap){let best={S:0,c:1,r:n};for(let c=1;c<=n;c++){const r=Math.ceil(n/c),S=Math.min((w-(c-1)*gap)/c,(h-(r-1)*gap)/r);if(S>best.S)best={S,c,r}}return best}
+function geom(n,W,H){const land=W>H*1.1,pad=12,gap=14,fr=16,bw=land?W*.5:W,bh=land?H:H*.5,tw=land?W-bw:W,th=land?H:H-bh;
+  const gb=grid(n,bw-2*pad-2*fr,bh-2*pad-2*fr,gap),gt=grid(n,tw-2*pad,th-2*pad,gap*1.6);
+  return{land,pad,gap,fr,bw,bh,tw,th,gb,gt,S:Math.floor(Math.min(gb.S,gt.S,260))}}
+function fitN(want,W,H){for(let n=want;n>2;n--)if(geom(n,W,H).S>=MINS)return n;return Math.min(want,2)}
+// placering i gitter; en ufuldstændig sidste række centreres
+function cell(k,n,g){const col=k%g.c,row=Math.floor(k/g.c),inRow=Math.min(g.c,n-row*g.c);return{col:col+(g.c-inRow)/2,row}}
+function layout(first){if(!PZ)return;const c=$('puz'),W=c.clientWidth,H=c.clientHeight,n=PZ.items.length,G=geom(n,W,H),S=G.S;
+  PZ.S=S;const{gb,gt,gap,fr,pad}=G;
+  const BW=gb.c*S+(gb.c-1)*gap+2*fr,BH=gb.r*S+(gb.r-1)*gap+2*fr,bx=(G.bw-BW)/2,by=G.land?(H-BH)/2:Math.max(pad,(G.bh-BH)/2);
+  Object.assign($('board').style,{left:bx+'px',top:by+'px',width:BW+'px',height:BH+'px'});
+  PZ.items.forEach((it,i)=>{const q=cell(i,n,gb),hx=bx+fr+q.col*(S+gap),hy=by+fr+q.row*(S+gap);Object.assign($('h'+i).style,{left:hx+'px',top:hy+'px',width:S+'px',height:S+'px'});it.hx=hx+S/2;it.hy=hy+S/2});
+  const x0=G.land?G.bw:0,y0=G.land?0:G.bh,cw=(G.tw-2*pad)/gt.c,ch=(G.th-2*pad)/gt.r;
   PZ.pieces.forEach((p,k)=>{const el=$('p'+p.i);el.style.width=el.style.height=S+'px';
-    const cx=tx0+tw*((k%cols)+.5)/cols,cy=ty0+th*(Math.floor(k/cols)+.5)/rows;p.hx=cx;p.hy=cy;
+    const q=cell(k,n,gt),cx=x0+pad+cw*(q.col+.5),cy=y0+pad+ch*(q.row+.5);p.hx=cx;p.hy=cy;
     if(p.done){p.x=PZ.items[p.i].hx;p.y=PZ.items[p.i].hy}else if(first||!p.moved){p.x=cx;p.y=cy}else{p.x=Math.max(S/2,Math.min(W-S/2,p.x));p.y=Math.max(S/2,Math.min(H-S/2,p.y))}place(p)})}
 function place(p){$('p'+p.i).style.transform=`translate(${p.x-PZ.S/2}px,${p.y-PZ.S/2}px) rotate(${p.a}deg)`}
 const norm=a=>((a%360)+540)%360-180;
 let act=null;
 $('puz').addEventListener('pointerdown',e=>{if(!PZ||busy)return;const el=e.target.closest('.piece');
-  if(act&&act.ptrs.size===1&&!act.ptrs.has(e.pointerId)){act.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});act.multi=true;act.a0=angle();act.pa=act.p.a;e.preventDefault();return}
+  if(act&&act.ptrs.size===1&&!act.ptrs.has(e.pointerId)){if(!ST.rot)return;act.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});act.multi=true;act.a0=angle();act.pa=act.p.a;e.preventDefault();return}
   if(!el)return;const p=PZ.pieces.find(q=>q.i===+el.dataset.i);if(p.done)return;
   el.classList.remove('anim');el.classList.add('drag');try{$('puz').setPointerCapture(e.pointerId)}catch(_){}
   act={p,el,ptrs:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]]),sx:e.clientX,sy:e.clientY,px:p.x,py:p.y,t:Date.now(),moved:false,multi:false};e.preventDefault()});
@@ -455,7 +473,9 @@ $('puz').addEventListener('pointermove',e=>{if(!act||!act.ptrs.has(e.pointerId))
   const dx=e.clientX-act.sx,dy=e.clientY-act.sy;if(Math.hypot(dx,dy)>10)act.moved=true;
   if(act.moved&&!act.multi){const r=$('puz').getBoundingClientRect(),S=PZ.S;p.x=Math.max(S*.3,Math.min(r.width-S*.3,act.px+dx));p.y=Math.max(S*.3,Math.min(r.height-S*.3,act.py+dy));p.moved=true;place(p)}});
 function release(e){if(!act||!act.ptrs.has(e.pointerId))return;act.ptrs.delete(e.pointerId);if(act.ptrs.size)return;const {p,el}=act,tap=!act.moved&&Date.now()-act.t<400;act=null;el.classList.remove('drag');
-  if(tap){el.classList.add('anim');p.a+=45;place(p);sfx('pop');return}
+  if(tap){const h=PZ.items[p.i];if(Math.hypot(p.x-h.hx,p.y-h.hy)<PZ.S*.42){drop(p,el);return}
+    if(ST.rot){el.classList.add('anim');p.a+=45;place(p);sfx('pop');return}
+    const f=el.firstElementChild;if(f){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}sfx('pop');return}
   drop(p,el)}
 $('puz').addEventListener('pointerup',release);$('puz').addEventListener('pointercancel',release);
 function drop(p,el){const S=PZ.S;let near=-1,bd=1e9;PZ.items.forEach((it,i)=>{if(PZ.pieces.find(q=>q.i===i).done)return;const d=Math.hypot(p.x-it.hx,p.y-it.hy);if(d<bd){bd=d;near=i}});
@@ -464,9 +484,9 @@ function drop(p,el){const S=PZ.S;let near=-1,bd=1e9;PZ.items.forEach((it,i)=>{if
   if(Math.abs(norm(p.a))>32){p.fails++;sfx('boing');el.classList.add('anim');if(p.fails>=2){p.a=0;p.x=PZ.items[p.i].hx;p.y=PZ.items[p.i].hy;place(p);setTimeout(()=>snap(p,el),380)}else{p.a+=norm(p.a)>0?-8:8;place(p)}return}
   snap(p,el)}
 function snap(p,el){p.done=true;p.a=0;p.x=PZ.items[p.i].hx;p.y=PZ.items[p.i].hy;el.classList.add('anim','done');place(p);$('h'+p.i).style.boxShadow='inset 0 0 0 5px #2f9e44';
-  sfx('pop');setTimeout(()=>{sound(p.it);const f=el.firstElementChild;if(f){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}},150);
+  const g=gen;sfx('pop');setTimeout(()=>{if(g!==gen)return;sound(p.it);const f=el.firstElementChild;if(f){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}},150);
   const all=PZ.pieces.every(q=>q.done);if(all)busy=true;
-  setTimeout(()=>say(praise(p.it),()=>addStar(()=>{if(all)setTimeout(newBoard,300)})),sndLen(p.it)*1000+150)}
+  setTimeout(()=>{if(g===gen)say(praise(p.it),()=>{if(g===gen)addStar(()=>{if(all)setTimeout(()=>{if(g===gen)newBoard()},300)})})},sndLen(p.it)*1000+150)}
 
 /* ---------- fest ---------- */
 function party(cb){const P=pool(),it=P[rnd(P.length)],box=$('party');box.classList.remove('hide');box.innerHTML=`<div class="dancer">${svg(it.id)}</div>`;
