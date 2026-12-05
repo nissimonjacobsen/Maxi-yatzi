@@ -287,3 +287,38 @@ test('forældremenu har indstilling for fuld skærm, og den huskes', async ({ pa
   await page.reload();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('figurspil')).fs)).toBe(0);
 });
+
+test.describe('forældremenu på telefon', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  const gearAt = async page => { const b = await page.locator('#gear').boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+  test('åbner, når man holder fingeren på tandhjulet', async ({ page }) => {
+    await H.open(page);
+    const c = await H.cdp(page), a = await gearAt(page);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...a, id: 1 }] });
+    await H.sleep(1700);
+    await expect(page.locator('#parent')).toBeVisible();
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('#parent')).toBeVisible();
+  });
+
+  test('åbner, selv om telefonen afbryder det lange tryk undervejs', async ({ page }) => {
+    await H.open(page);
+    const c = await H.cdp(page), a = await gearAt(page);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...a, id: 1 }] });
+    await H.sleep(300);
+    // sådan som Android gør, når den selv overtager et langt tryk
+    await page.evaluate(() => document.getElementById('gear').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' })));
+    await H.sleep(1400);
+    await expect(page.locator('#parent')).toBeVisible();
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  });
+
+  test('et kort tryk åbner ikke menuen', async ({ page }) => {
+    await H.open(page);
+    const c = await H.cdp(page);
+    await H.touchTap(c, await gearAt(page));
+    await H.sleep(1800);
+    await expect(page.locator('#parent')).toBeHidden();
+  });
+});
