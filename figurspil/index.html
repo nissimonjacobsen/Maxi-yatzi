@@ -76,6 +76,11 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .piece.drag{filter:drop-shadow(0 14px 6px rgba(0,0,0,.3));z-index:5}
 .piece.anim{transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
 .piece.done{filter:none;cursor:default}
+/* drejehåndtag: træk rundt med én finger */
+.rh{position:absolute;right:-10%;top:-10%;width:36%;height:36%;min-width:46px;min-height:46px;border-radius:50%;background:#ffcf4a;border:4px solid var(--ink);box-shadow:0 3px 0 var(--ink);display:none;place-items:center;touch-action:none;cursor:grab}
+.rh svg{width:70%;height:70%}
+.piece.can-rot .rh{display:grid}
+.piece.done .rh{display:none}
 /* fest */
 #party{position:fixed;inset:0;pointer-events:none;z-index:30;display:grid;place-items:center}
 #party .dancer{width:min(60vw,320px);aspect-ratio:1;animation:dance .6s ease-in-out infinite alternate}
@@ -125,6 +130,7 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 <div id="parent" class="hide"><div class="box">
  <h2>For forældre</h2>
  <div class="opt"><span>Stemme der siger navnene</span><div class="seg" data-set="voice"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
+ <div class="opt"><span>Fuld skærm (skjuler telefonens bjælker)</span><div class="seg" data-set="fs"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
  <div class="opt"><span>Brikker ligger skævt (kan drejes)</span><div class="seg" data-set="rot"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
  <div class="opt"><span>Antal billeder / brikker</span><div class="seg" data-set="n"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
  <p style="font-size:14px;color:#555;margin:12px 0 0">Tryk på en brik for at dreje den. To fingre drejer frit. Brikken klikker på plads, når den er tæt på og næsten lige.</p>
@@ -343,7 +349,7 @@ const svg=(id,cls='')=>`<svg class="fig ${cls}" viewBox="0 0 200 200" aria-hidde
 const byId=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
 const CATS=[['gaard','Dyr på gården',['ko','gris','faar','hund']],['vild','Vilde dyr',['loeve','elefant','abe','froe']],['trafik','Biler, tog og fly',['bil','tog','fly','brandbil']],['musik','Musik',['tromme','guitar','trompet','xylofon']],['alle','Det hele',['ko','elefant','bil','tromme']]];
 const CATBG={gaard:'w-gaard',vild:'w-vild',trafik:'w-trafik',musik:'w-musik',alle:'w-alle'};
-let ST={voice:1,rot:0,n:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
+let ST={voice:1,rot:0,n:0,fs:1};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('figurspil',JSON.stringify(ST))}catch(e){}};
 let mode='lyt',cat='gaard',busy=false,stars=0,wins=0;
 // gen tælles op ved hvert skærmskift: gamle callbacks (tale, timere) gør intet bagefter
@@ -399,16 +405,29 @@ function show(id){gen++;tapTok++;hush();const pt=$('party');pt.classList.add('hi
 function catLayout(){const g=$('cgrid'),sec=$('cats'),n=g.children.length,W=g.clientWidth-32,H=sec.clientHeight-sec.querySelector('.bar').offsetHeight-28-8;if(!n||W<=0||H<=0)return;let best=[0,1];for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cs=Math.min((W-(c-1)*16)/c,(H-(r-1)*16)/r);if(cs>best[0])best=[cs,c]}g.style.setProperty('--cs',Math.floor(Math.min(best[0],320))+'px');g.style.setProperty('--cols',best[1])}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(b){busy=false;show(b.dataset.back)}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
+// Små børn holder ofte fingeren længe, før de slipper. Telefonen opfatter det som et langt tryk
+// og sender intet klik. Derfor aktiveres knapperne, når fingeren slippes over samme knap,
+// uanset hvor længe den blev holdt. Det almindelige klik bagefter ignoreres, så intet sker to gange.
+{const PRESS='.big,.cat,.card,#spk,[data-back]';let down=null,skipUntil=0;
+ const under=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest(PRESS)};
+ const fire=(x,y)=>{const el=down;down=null;if(!el||under(x,y)!==el)return;skipUntil=Date.now()+700;el.click()};
+ document.addEventListener('pointerdown',e=>{down=e.isPrimary?e.target.closest(PRESS):null},true);
+ document.addEventListener('pointerup',e=>{if(down)fire(e.clientX,e.clientY)},true);
+ document.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(down&&t)fire(t.clientX,t.clientY)},true);
+ document.addEventListener('click',e=>{if(e.isTrusted&&Date.now()<skipUntil&&e.target.closest(PRESS)){e.stopPropagation();e.preventDefault()}},true)}
 $('homeLyt').innerHTML=svg('ko');$('homePuz').innerHTML=`<div>${svg('elefant','sil')}</div><div style="transform:translate(18%,22%) rotate(-14deg) scale(.62)">${svg('elefant')}</div>`;
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;say(mode==='lyt'?'Hvem siger?':'Puslespil');show('cats')});
+// Fuld skærm skjuler systembjælkerne, så et stryg fra kanten (fx Samsungs kantpanel eller
+// tilbage-gestus) ikke så let tager barnet ud af spillet.
+function fullscreen(){try{const d=document.documentElement;if(ST.fs&&!document.fullscreenElement&&document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{fullscreen();mode=b.dataset.mode;say(mode==='lyt'?'Hvem siger?':'Puslespil');show('cats')});
 $('cgrid').innerHTML=CATS.map(([k,n,ic])=>`<button class="cat ${CATBG[k]}" data-cat="${k}" aria-label="${n}">${k==='alle'?`<div class="four">${ic.map(i=>`<div>${svg(i)}</div>`).join('')}</div>`:`<div class="one">${svg(ic[0])}</div>`}</button>`).join('');
 $('cgrid').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;stars=0;wins=0;PZ=null;const n=CATS.find(c=>c[0]===cat)[1];
   const w=CATBG[cat];for(const s of['lyt','puzS'])$(s).className='screen hide '+w;
   if(mode==='lyt'){show('lyt');drawStars();const g=gen;say(n,()=>{if(g===gen)lytRound()})}else{show('puzS');drawStars();say(n);newBoard()}};
 const pool=()=>ITEMS.filter(i=>cat==='alle'||i.cat===cat);
-const nPick=()=>ST.n?ST.n:(wins<1?2:3);
+const nPick=()=>ST.n?ST.n:(wins<(mode==='puz'?2:1)?2:3);
 const STAR='<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8Z" fill="F" stroke="#2a2a2a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-function drawStars(){const h=Array.from({length:5},(_,i)=>`<b>${STAR.replace('F',i<stars?'#ffcf4a':'#fff')}</b>`).join('');$('starsL').innerHTML=h;$('starsP').innerHTML=h}
+function drawStars(){const N=mode==='puz'&&PZ?PZ.items.length:5;const h=Array.from({length:N},(_,i)=>`<b>${STAR.replace('F',i<stars?'#ffcf4a':'#fff')}</b>`).join('');$('starsL').innerHTML=h;$('starsP').innerHTML=h}
 function addStar(cb){const g=gen;stars++;drawStars();if(stars>=5){stars=0;wins++;setTimeout(()=>{if(g===gen)party(()=>{if(g===gen){drawStars();cb()}})},700)}else cb()}
 
 /* ---------- Hvem siger? ---------- */
@@ -438,8 +457,9 @@ function newBoard(){busy=false;const P=pool(),pz=$('puz'),n=fitN(Math.min(nPick(
   for(let k=0;k<20;k++){set=shuffle([...P]).slice(0,n);if(cat!=='alle'||new Set(set.map(s=>s.cat)).size===set.length||k>10)break}
   const rot=ST.rot&&wins+(PZ?PZ.boards:0)>0;
   PZ={boards:(PZ?PZ.boards:0)+1,items:set,pieces:shuffle(set.map((it,i)=>({it,i,a:rot?[-90,-45,45,90,135][rnd(5)]:0,x:0,y:0,done:false,fails:0})))};
-  const c=$('puz');c.innerHTML=`<div class="board" id="board"></div>`+set.map((it,i)=>`<div class="hole" id="h${i}">${svg(it.id,'sil')}</div>`).join('')+PZ.pieces.map((p,k)=>`<div class="piece" id="p${p.i}" data-i="${p.i}">${svg(p.it.id)}</div>`).join('');
-  layout(true)}
+  const c=$('puz');c.innerHTML=`<div class="board" id="board"></div>`+set.map((it,i)=>`<div class="hole" id="h${i}">${svg(it.id,'sil')}</div>`).join('')+PZ.pieces.map((p,k)=>`<div class="piece" id="p${p.i}" data-i="${p.i}">${svg(p.it.id)}<i class="rh" aria-hidden="true">${RH}</i></div>`).join('');
+  stars=0;drawStars();layout(true)}
+const RH='<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="#2a2a2a" stroke-width="2.6" stroke-linecap="round"/><path d="M18.5 2.5v5h-5" fill="none" stroke="#2a2a2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // Bræt og bakke deles om skærmen (stående: over/under, liggende: side om side).
 // Hullerne og brikkerne lægges i gitre, så brikkerne bliver så store som muligt.
 const MINS=110;
@@ -459,34 +479,43 @@ function layout(first){if(!PZ)return;const c=$('puz'),W=c.clientWidth,H=c.client
   PZ.pieces.forEach((p,k)=>{const el=$('p'+p.i);el.style.width=el.style.height=S+'px';
     const q=cell(k,n,gt),cx=x0+pad+cw*(q.col+.5),cy=y0+pad+ch*(q.row+.5);p.hx=cx;p.hy=cy;
     if(p.done){p.x=PZ.items[p.i].hx;p.y=PZ.items[p.i].hy}else if(first||!p.moved){p.x=cx;p.y=cy}else{p.x=Math.max(S/2,Math.min(W-S/2,p.x));p.y=Math.max(S/2,Math.min(H-S/2,p.y))}place(p)})}
-function place(p){$('p'+p.i).style.transform=`translate(${p.x-PZ.S/2}px,${p.y-PZ.S/2}px) rotate(${p.a}deg)`}
+function place(p){const el=$('p'+p.i);el.style.transform=`translate(${p.x-PZ.S/2}px,${p.y-PZ.S/2}px) rotate(${p.a}deg)`;el.classList.toggle('can-rot',!!ST.rot&&!p.done&&Math.abs(norm(p.a))>1)}
 const norm=a=>((a%360)+540)%360-180;
 let act=null;
 $('puz').addEventListener('pointerdown',e=>{if(!PZ||busy)return;const el=e.target.closest('.piece');
   if(act&&act.ptrs.size===1&&!act.ptrs.has(e.pointerId)){if(!ST.rot)return;act.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});act.multi=true;act.a0=angle();act.pa=act.p.a;e.preventDefault();return}
-  if(!el)return;const p=PZ.pieces.find(q=>q.i===+el.dataset.i);if(p.done)return;
-  el.classList.remove('anim');el.classList.add('drag');try{$('puz').setPointerCapture(e.pointerId)}catch(_){}
-  act={p,el,ptrs:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]]),sx:e.clientX,sy:e.clientY,px:p.x,py:p.y,t:Date.now(),moved:false,multi:false};e.preventDefault()});
+  let p=el&&PZ.pieces.find(q=>q.i===+el.dataset.i);
+  // små fingre rammer ikke præcist: tag den nærmeste brik inden for 0,8 brik
+  if(!p||p.done){const r=$('puz').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let bd=PZ.S*.8;p=null;
+    for(const q of PZ.pieces){if(q.done)continue;const d=Math.hypot(q.x-x,q.y-y);if(d<bd){bd=d;p=q}}}
+  if(!p)return;const pe=$('p'+p.i),rot=!!e.target.closest('.rh');
+  pe.classList.remove('anim');pe.classList.add('drag');try{$('puz').setPointerCapture(e.pointerId)}catch(_){}
+  act={p,el:pe,rot,ptrs:new Map([[e.pointerId,{x:e.clientX,y:e.clientY}]]),sx:e.clientX,sy:e.clientY,px:p.x,py:p.y,pa:p.a,a0:rot?ptrAngle(p,e):0,t:Date.now(),moved:false,multi:false};e.preventDefault()});
+function ptrAngle(p,e){const r=$('puz').getBoundingClientRect();return Math.atan2(e.clientY-r.top-p.y,e.clientX-r.left-p.x)*180/Math.PI}
 function angle(){const v=[...act.ptrs.values()];return Math.atan2(v[1].y-v[0].y,v[1].x-v[0].x)*180/Math.PI}
 $('puz').addEventListener('pointermove',e=>{if(!act||!act.ptrs.has(e.pointerId))return;act.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=act.p;
   if(act.multi&&act.ptrs.size===2){p.a=act.pa+angle()-act.a0;place(p);act.moved=true;return}
+  if(act.rot){if(Math.hypot(e.clientX-act.sx,e.clientY-act.sy)>6)act.moved=true;if(act.moved){let d=ptrAngle(p,e)-act.a0;d=((d+540)%360)-180;p.a=act.pa+d;place(p)}return}
   const dx=e.clientX-act.sx,dy=e.clientY-act.sy;if(Math.hypot(dx,dy)>10)act.moved=true;
-  if(act.moved&&!act.multi){const r=$('puz').getBoundingClientRect(),S=PZ.S;p.x=Math.max(S*.3,Math.min(r.width-S*.3,act.px+dx));p.y=Math.max(S*.3,Math.min(r.height-S*.3,act.py+dy));p.moved=true;place(p)}});
-function release(e){if(!act||!act.ptrs.has(e.pointerId))return;act.ptrs.delete(e.pointerId);if(act.ptrs.size)return;const {p,el}=act,tap=!act.moved&&Date.now()-act.t<400;act=null;el.classList.remove('drag');
-  if(tap){const h=PZ.items[p.i];if(Math.hypot(p.x-h.hx,p.y-h.hy)<PZ.S*.42){drop(p,el);return}
+  if(act.moved&&!act.multi){const r=$('puz').getBoundingClientRect(),S=PZ.S;const m=S*.5+8;p.x=Math.max(m,Math.min(r.width-m,act.px+dx));p.y=Math.max(m,Math.min(r.height-m,act.py+dy));p.moved=true;place(p)}});
+function release(e){if(!act||!act.ptrs.has(e.pointerId))return;act.ptrs.delete(e.pointerId);if(act.ptrs.size)return;const act0=act,{p,el}=act,tap=!act.moved&&Date.now()-act.t<400;act=null;el.classList.remove('drag');
+  if(act0.rot&&!tap){const n=norm(p.a);if(Math.abs(n)<25){p.a-=n;el.classList.add('anim');place(p);sfx('pop')}return}
+  if(tap){const h=PZ.items[p.i];if(Math.hypot(p.x-h.hx,p.y-h.hy)<PZ.S*.55){drop(p,el);return}
     if(ST.rot){el.classList.add('anim');p.a+=45;place(p);sfx('pop');return}
     const f=el.firstElementChild;if(f){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}sfx('pop');return}
   drop(p,el)}
 $('puz').addEventListener('pointerup',release);$('puz').addEventListener('pointercancel',release);
 function drop(p,el){const S=PZ.S;let near=-1,bd=1e9;PZ.items.forEach((it,i)=>{if(PZ.pieces.find(q=>q.i===i).done)return;const d=Math.hypot(p.x-it.hx,p.y-it.hy);if(d<bd){bd=d;near=i}});
-  if(near<0||bd>S*.42)return;
+  if(near<0||bd>S*.55)return;
   if(near!==p.i){el.classList.add('anim');sfx('boing');p.x=p.hx;p.y=p.hy;place(p);return}
   if(Math.abs(norm(p.a))>32){p.fails++;sfx('boing');el.classList.add('anim');if(p.fails>=2){p.a=0;p.x=PZ.items[p.i].hx;p.y=PZ.items[p.i].hy;place(p);setTimeout(()=>snap(p,el),380)}else{p.a+=norm(p.a)>0?-8:8;place(p)}return}
   snap(p,el)}
 function snap(p,el){p.done=true;p.a=0;p.x=PZ.items[p.i].hx;p.y=PZ.items[p.i].hy;el.classList.add('anim','done');place(p);$('h'+p.i).style.boxShadow='inset 0 0 0 5px #2f9e44';
   const g=gen;sfx('pop');setTimeout(()=>{if(g!==gen)return;sound(p.it);const f=el.firstElementChild;if(f){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}},150);
-  const all=PZ.pieces.every(q=>q.done);if(all)busy=true;
-  setTimeout(()=>{if(g===gen)say(praise(p.it),()=>{if(g===gen)addStar(()=>{if(all)setTimeout(()=>{if(g===gen)newBoard()},300)})})},sndLen(p.it)*1000+150)}
+  const all=PZ.pieces.every(q=>q.done);if(all)busy=true;stars++;drawStars();
+  setTimeout(()=>{if(g===gen)say(praise(p.it),()=>{if(g!==gen||!all)return;
+    // pladen er færdig: fest, derefter ny plade
+    wins++;setTimeout(()=>{if(g===gen)party(()=>{if(g===gen)newBoard()})},300)})},sndLen(p.it)*1000+150)}
 
 /* ---------- fest ---------- */
 function party(cb){const P=pool(),it=P[rnd(P.length)],box=$('party');box.classList.remove('hide');box.innerHTML=`<div class="dancer">${svg(it.id)}</div>`;

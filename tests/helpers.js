@@ -107,6 +107,16 @@ async function touchTap(c, a) {
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] }); await sleep(60);
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
+// Træk én finger i en bue rundt om et centrum (til drejehåndtaget)
+async function touchArc(c, center, start, deg, steps = 16) {
+  const r = Math.hypot(start.x - center.x, start.y - center.y), a0 = Math.atan2(start.y - center.y, start.x - center.x);
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x, y: start.y, id: 1 }] });
+  for (let s = 1; s <= steps; s++) {
+    const a = a0 + (deg * Math.PI / 180) * s / steps;
+    await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: center.x + r * Math.cos(a), y: center.y + r * Math.sin(a), id: 1 }] }); await sleep(16);
+  }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
 // Brikkernes tilstand: centrum, vinkel, størrelse og centrum af brikkens hul
 const pieces = page => page.evaluate(() => [...document.querySelectorAll('.piece')].map(el => {
   const r = el.getBoundingClientRect(), h = document.getElementById('h' + el.dataset.i).getBoundingClientRect();
@@ -125,4 +135,4 @@ const VIEWPORTS = {
 };
 const CATS = { gaard: 'Dyr på gården', vild: 'Vilde dyr', trafik: 'Biler, tog og fly', musik: 'Musik', alle: 'Det hele' };
 
-module.exports = { INIT, identify, sleep, log, mark, since, open, setOpt, waitTarget, cardIds, stars, cdp, touchDrag, touchTap, pieces, VIEWPORTS, CATS };
+module.exports = { INIT, identify, sleep, log, mark, since, open, setOpt, waitTarget, cardIds, stars, cdp, touchDrag, touchTap, touchArc, pieces, VIEWPORTS, CATS };

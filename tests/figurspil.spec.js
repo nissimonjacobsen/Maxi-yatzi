@@ -186,3 +186,104 @@ test('fejl F8: tryk på en skæv brik, der ligger på sit hul, lægger den på p
   await H.touchTap(c, q.c);
   await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done, { timeout: 3000 }).toBe(true);
 });
+
+async function solveBoard(page, c) {
+  for (const p of await H.pieces(page)) {
+    const q = (await H.pieces(page)).find(x => x.i === p.i);
+    await H.touchDrag(c, q.c, q.hole);
+    await H.sleep(3500);
+  }
+  await expect.poll(async () => (await H.pieces(page)).some(p => !p.done), { timeout: 15_000 }).toBe(true);
+}
+
+test('puslespil: festen kommer først, når hele pladen er lagt', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'n', '4');
+  await startPuz(page, 'gaard');
+  const c = await H.cdp(page);
+  const P = await H.pieces(page);
+  expect(P.length).toBe(4);
+  await expect(page.locator('#starsP b')).toHaveCount(4);      // én stjerne pr. brik
+  for (const [k, p] of P.entries()) {
+    const q = (await H.pieces(page)).find(x => x.i === p.i);
+    await H.touchDrag(c, q.c, q.hole);
+    await expect.poll(() => H.stars(page)).toBe(k + 1);
+    if (k < P.length - 1) { await H.sleep(3500); await expect(page.locator('#party')).toBeHidden(); }
+  }
+  await expect(page.locator('#party')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#party')).toBeHidden({ timeout: 10_000 });
+  await expect.poll(async () => (await H.pieces(page)).every(p => !p.done), { timeout: 5000 }).toBe(true);
+  expect(await H.stars(page)).toBe(0);
+});
+
+test('puslespil: et tryk lidt ved siden af brikken griber den alligevel', async ({ page }) => {
+  await H.open(page);
+  await startPuz(page, 'vild');
+  const c = await H.cdp(page);
+  const p = (await H.pieces(page))[0];
+  const vh = page.viewportSize().height, dy = p.c.y + p.S * 0.62 < vh - 5 ? p.S * 0.62 : -p.S * 0.62;
+  const off = { x: p.c.x, y: p.c.y + dy };                       // uden for brikkens firkant
+  await H.touchDrag(c, off, { x: p.hole.x, y: p.hole.y + dy });
+  await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done).toBe(true);
+});
+
+test('puslespil: en skæv brik kan drejes med én finger på håndtaget', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'rot', '1');
+  await startPuz(page, 'gaard');
+  const c = await H.cdp(page);
+  await solveBoard(page, c);                                     // første plade er lige
+  const p = (await H.pieces(page))[0];
+  expect(p.a).not.toBe(0);
+  const handle = page.locator(`#p${p.i} .rh`);
+  await expect(handle).toBeVisible();
+  const hb = await handle.boundingBox();
+  const norm = a => ((a % 360) + 540) % 360 - 180;
+  await H.touchArc(c, p.c, { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 }, -norm(p.a));
+  await H.sleep(500);
+  const q = (await H.pieces(page)).find(x => x.i === p.i);
+  expect(Math.abs(norm(q.a))).toBeLessThan(1);                   // lige
+  await expect(handle).toBeHidden();
+  await H.touchDrag(c, q.c, q.hole);
+  await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done).toBe(true);
+});
+
+test('langt tryk (fingeren holdes 1,5 s) vælger spil, kategori og billede', async ({ page }) => {
+  await H.open(page);
+  const c = await H.cdp(page);
+  const hold = async loc => {
+    const b = await loc.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+    await H.sleep(1500);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await hold(page.getByRole('button', { name: 'Hvem siger?' }));
+  await expect(page.locator('#cats')).toBeVisible();
+  await hold(page.getByRole('button', { name: 'Dyr på gården' }));
+  await expect(page.locator('#lyt')).toBeVisible();
+  const t = await H.waitTarget(page);
+  const ids = await H.cardIds(page);
+  await hold(page.locator('.card').nth(ids.indexOf(t)));
+  await expect(page.locator('.card').nth(ids.indexOf(t))).toHaveClass(/good/);
+  await hold(page.locator('#lyt [data-back]'));
+  await expect(page.locator('#cats')).toBeVisible();
+});
+
+test('puslespil: en brik kan ikke trækkes ud til skærmkanten', async ({ page }) => {
+  await H.open(page);
+  await startPuz(page, 'gaard');
+  const c = await H.cdp(page);
+  const p = (await H.pieces(page))[0];
+  const W = page.viewportSize().width;
+  await H.touchDrag(c, p.c, { x: W - 2, y: p.c.y });
+  await H.sleep(500);
+  const q = (await H.pieces(page)).find(x => x.i === p.i);
+  expect(q.c.x + q.S / 2).toBeLessThanOrEqual(W - 4);
+});
+
+test('forældremenu har indstilling for fuld skærm, og den huskes', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'fs', '0');
+  await page.reload();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('figurspil')).fs)).toBe(0);
+});
