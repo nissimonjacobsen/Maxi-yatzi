@@ -355,3 +355,31 @@ test('alle figurer har tegning, lyd og navn, og hver kategori har mindst 14', as
   expect(r.dubletter).toBe(0);
   for (const c of ['gaard', 'vild', 'trafik', 'musik']) expect(r.per[c]).toBeGreaterThanOrEqual(14);
 });
+
+test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydfil', async ({ page }) => {
+  await H.open(page);
+  const r = await page.evaluate(async () => {
+    const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`;
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele',
+      ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
+    const mangler = need.filter(t => !VOX[t]);
+    const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
+    return { mangler, fejl: st.filter(s => s !== 200).length };
+  });
+  expect(r.mangler).toEqual([]);
+  expect(r.fejl).toBe(0);
+  await startLyt(page, 'gaard');
+  await H.waitTarget(page);
+  const said = (await H.log(page)).filter(e => e.k === 'say');
+  expect(said.length).toBeGreaterThan(0);
+  expect(said.every(e => e.vox)).toBe(true);            // ingen telefonoplæsning
+});
+
+test('stemme: mangler en lydfil, bruges telefonens stemme i stedet', async ({ page }) => {
+  await page.route('**/stemme/**', r => r.abort());
+  await H.open(page);
+  await startLyt(page, 'gaard');
+  await H.waitTarget(page);
+  const said = (await H.log(page)).filter(e => e.k === 'say');
+  expect(said.some(e => !e.vox && /sådan/.test(e.text))).toBe(true);
+});
