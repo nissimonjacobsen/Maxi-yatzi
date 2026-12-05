@@ -25,7 +25,7 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .round{width:62px;height:62px;border-radius:50%;border:4px solid var(--ink);background:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 0 var(--ink);flex:none;padding:0}
 .round:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 .round svg{width:34px;height:34px}
-.gear{width:40px;height:40px;border-width:3px;box-shadow:none;opacity:.55;position:relative}
+.gear{width:40px;height:40px;border-width:3px;box-shadow:none;opacity:.55;position:relative;touch-action:none}
 .gear svg{width:22px;height:22px}
 .gear i{position:absolute;inset:-6px;border-radius:50%;border:4px solid #e8453c;clip-path:inset(0 100% 0 0);transition:clip-path 1.4s linear}
 .gear.hold i{clip-path:inset(0 0 0 0)}
@@ -525,9 +525,16 @@ function party(cb){const P=pool(),it=P[rnd(P.length)],box=$('party');box.classLi
   setTimeout(()=>{box.classList.add('hide');box.innerHTML='';cb&&cb()},3600)}
 
 /* ---------- forældre ---------- */
-let holdT=null;const g=$('gear');
-g.addEventListener('pointerdown',e=>{e.preventDefault();g.classList.add('hold');holdT=setTimeout(()=>{g.classList.remove('hold');openParent()},1500)});
-for(const ev of['pointerup','pointerleave','pointercancel'])g.addEventListener(ev,()=>{clearTimeout(holdT);g.classList.remove('hold')});
+// Hold tandhjulet inde i 1,5 s. Telefoner afbryder ofte et langt tryk (pointercancel), når de
+// selv vil vise en menu, så kun det at slippe tæller som at give op – og menuen åbner også,
+// hvis fingeren slippes efter 1,5 s, selv om timeren af en eller anden grund ikke nåede at køre.
+let holdT=null,hold0=0;const g=$('gear');
+const holdEnd=()=>{if(!holdT)return;clearTimeout(holdT);holdT=null;g.classList.remove('hold');if(Date.now()-hold0>=1400)openParent()};
+const holdStart=()=>{if(holdT)return;hold0=Date.now();g.classList.add('hold');holdT=setTimeout(()=>{holdT=null;g.classList.remove('hold');openParent()},1500)};
+g.addEventListener('pointerdown',e=>{e.preventDefault();holdStart()});
+g.addEventListener('touchstart',e=>{e.preventDefault();holdStart()},{passive:false});
+g.addEventListener('pointerup',holdEnd);g.addEventListener('touchend',holdEnd);
+g.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')holdEnd()});
 function openParent(){$('parent').classList.remove('hide');document.querySelectorAll('#parent .seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(ST[s.dataset.set])===b.dataset.v)))}
 $('parent').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(b){ST[b.parentNode.dataset.set]=+b.dataset.v;save();openParent()}});
 $('pclose').onclick=()=>$('parent').classList.add('hide');
