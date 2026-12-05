@@ -164,29 +164,6 @@ test('puslespil: brikker ligger lige som standard, og et tryk drejer dem ikke', 
   }
 });
 
-test('fejl F8: tryk på en skæv brik, der ligger på sit hul, lægger den på plads', async ({ page }) => {
-  await H.open(page);
-  await H.setOpt(page, 'rot', '1');
-  await startPuz(page, 'gaard');
-  const c = await H.cdp(page);
-  // første plade er lige – løs den
-  for (const p of await H.pieces(page)) {
-    const q = (await H.pieces(page)).find(x => x.i === p.i);
-    await H.touchDrag(c, q.c, q.hole);
-    await H.sleep(3500);
-  }
-  await expect.poll(async () => (await H.pieces(page)).some(p => !p.done), { timeout: 15_000 }).toBe(true);
-  // anden plade er skæv: læg en brik skævt på sit hul (afvises) og tryk så på den
-  const p = (await H.pieces(page))[0];
-  expect(p.a).not.toBe(0);
-  await H.touchDrag(c, p.c, p.hole);
-  await H.sleep(700);
-  const q = (await H.pieces(page)).find(x => x.i === p.i);
-  expect(q.done).toBe(false);
-  await H.touchTap(c, q.c);
-  await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done, { timeout: 3000 }).toBe(true);
-});
-
 async function solveBoard(page, c) {
   for (const p of await H.pieces(page)) {
     const q = (await H.pieces(page)).find(x => x.i === p.i);
@@ -227,25 +204,54 @@ test('puslespil: et tryk lidt ved siden af brikken griber den alligevel', async 
   await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done).toBe(true);
 });
 
-test('puslespil: en skæv brik kan drejes med én finger på håndtaget', async ({ page }) => {
+const norm = a => ((a % 360) + 540) % 360 - 180;
+
+test('puslespil: en skæv brik drejer, mens man trækker i den, uden håndtag', async ({ page }) => {
   await H.open(page);
   await H.setOpt(page, 'rot', '1');
   await startPuz(page, 'gaard');
   const c = await H.cdp(page);
   await solveBoard(page, c);                                     // første plade er lige
+  await expect(page.locator('.rh')).toHaveCount(0);              // intet håndtag
   const p = (await H.pieces(page))[0];
   expect(p.a).not.toBe(0);
-  const handle = page.locator(`#p${p.i} .rh`);
-  await expect(handle).toBeVisible();
-  const hb = await handle.boundingBox();
-  const norm = a => ((a % 360) + 540) % 360 - 180;
-  await H.touchArc(c, p.c, { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 }, -norm(p.a));
-  await H.sleep(500);
+  // grib nær et hjørne og træk væk fra hullet: brikken svinger efter fingeren
+  const g = { x: p.c.x + p.S * .35, y: p.c.y + p.S * .35 };
+  const away = { x: g.x + (p.c.x < 200 ? 120 : -120), y: g.y - 40 };
+  await H.touchDrag(c, g, away);
+  await H.sleep(300);
   const q = (await H.pieces(page)).find(x => x.i === p.i);
-  expect(Math.abs(norm(q.a))).toBeLessThan(1);                   // lige
-  await expect(handle).toBeHidden();
-  await H.touchDrag(c, q.c, q.hole);
-  await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done).toBe(true);
+  expect(q.done).toBe(false);
+  expect(Math.abs(norm(q.a - p.a))).toBeGreaterThan(5);
+});
+
+test('puslespil: en skæv brik retter sig op og falder på plads, når den trækkes hen på hullet', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'rot', '1');
+  await startPuz(page, 'gaard');
+  const c = await H.cdp(page);
+  await solveBoard(page, c);
+  for (const p0 of await H.pieces(page)) {
+    const p = (await H.pieces(page)).find(x => x.i === p0.i);
+    expect(p.a).not.toBe(0);
+    const g = { x: p.c.x + p.S * .3, y: p.c.y - p.S * .3 };       // grib skævt, ikke i midten
+    // fingeren ender dér, hvor grebspunktet sidder, når brikken står lige på hullet
+    const r = -p.a * Math.PI / 180, ox = p.S * .3, oy = -p.S * .3;
+    await H.touchDrag(c, g, { x: p.hole.x + ox * Math.cos(r) - oy * Math.sin(r), y: p.hole.y + ox * Math.sin(r) + oy * Math.cos(r) });
+    await expect.poll(async () => (await H.pieces(page)).find(x => x.i === p.i).done).toBe(true);
+    expect((await H.pieces(page)).find(x => x.i === p.i).a).toBe(0);
+    await H.sleep(3500);
+  }
+});
+
+test('puslespil: uden skæve brikker drejer et træk i hjørnet ikke brikken', async ({ page }) => {
+  await H.open(page);
+  await startPuz(page, 'vild');
+  const c = await H.cdp(page);
+  const p = (await H.pieces(page))[0];
+  await H.touchDrag(c, { x: p.c.x + p.S * .35, y: p.c.y + p.S * .35 }, { x: p.c.x + p.S * .35 + (p.c.x < 200 ? 100 : -100), y: p.c.y });
+  await H.sleep(300);
+  expect((await H.pieces(page)).find(x => x.i === p.i).a).toBe(0);
 });
 
 test('langt tryk (fingeren holdes 1,5 s) vælger spil, kategori og billede', async ({ page }) => {
@@ -321,4 +327,31 @@ test.describe('forældremenu på telefon', () => {
     await H.sleep(1800);
     await expect(page.locator('#parent')).toBeHidden();
   });
+});
+
+test('lyden spiller aldrig flere gange oven i sig selv, når man trykker på højttaleren mange gange', async ({ page }) => {
+  await H.open(page);
+  await startLyt(page, 'gaard');
+  const id = await H.waitTarget(page);
+  await H.sleep(2500);
+  const rep = await page.evaluate(id => ITEMS.find(i => i.id === id).rep || 1, id);
+  const b = await page.locator('#spk').boundingBox(), c = await H.cdp(page);
+  const m = await H.mark(page);
+  for (let k = 0; k < 5; k++) { await H.touchTap(c, { x: b.x + b.width / 2, y: b.y + b.height / 2 }); await H.sleep(150); }
+  await H.sleep(5000);
+  const starts = (await H.since(page, m)).filter(e => e.k === 'buf' && e.kind === 'mp3' && e.key === id).length;
+  expect(starts / rep).toBe(1);
+});
+
+test('alle figurer har tegning, lyd og navn, og hver kategori har mindst 14', async ({ page }) => {
+  await H.open(page);
+  const r = await page.evaluate(() => {
+    const per = {}; ITEMS.forEach(i => per[i.cat] = (per[i.cat] || 0) + 1);
+    const SYNTH = ['tromme', 'guitar', 'xylofon', 'trompet', 'klokke', 'rasleaeg', 'brandbil', 'skib'];
+    return { per, n: ITEMS.length, uden: ITEMS.filter(i => !FIGS[i.id] || !(SNDS[i.id] || SYNTH.includes(i.id)) || !i.ub || !i.be).map(i => i.id),
+      dubletter: ITEMS.length - new Set(ITEMS.map(i => i.id)).size };
+  });
+  expect(r.uden).toEqual([]);
+  expect(r.dubletter).toBe(0);
+  for (const c of ['gaard', 'vild', 'trafik', 'musik']) expect(r.per[c]).toBeGreaterThanOrEqual(14);
 });
