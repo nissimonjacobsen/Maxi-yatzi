@@ -360,7 +360,7 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`;
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele',
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
@@ -383,3 +383,78 @@ test('stemme: mangler en lydfil, bruges telefonens stemme i stedet', async ({ pa
   const said = (await H.log(page)).filter(e => e.k === 'say');
   expect(said.some(e => !e.vox && /sådan/.test(e.text))).toBe(true);
 });
+
+// ---------- Saml billedet ----------
+async function startSam(page, cat) {
+  await page.getByRole('button', { name: 'Saml billedet' }).tap();
+  await page.getByRole('button', { name: H.CATS[cat] }).tap();
+  await expect(page.locator('.spc').first()).toBeVisible();
+  await H.sleep(300);
+}
+// brikkernes centrum og deres rigtige plads (beregnet ud fra pladen og gitteret)
+const samPieces = page => page.evaluate(() => {
+  const G = { 2: [1, 2], 3: [1, 3], 4: [2, 2], 6: [2, 3], 8: [2, 4] }, els = [...document.querySelectorAll('.spc')], [r, c] = G[els.length];
+  const f = document.querySelector('#sframe svg').getBoundingClientRect();
+  return els.map(e => { const k = +e.dataset.k, i = Math.floor(k / c), j = k % c, a = e.getBoundingClientRect();
+    return { k, done: e.classList.contains('done'), c: { x: a.left + a.width / 2, y: a.top + a.height / 2 },
+      t: { x: f.left + (j + .5) * f.width / c, y: f.top + (i + .5) * f.height / r }, cell: Math.min(f.width / c, f.height / r) }; });
+});
+
+test('Saml billedet: billedet samles, giver stjerne og ros, og næste billede har flere brikker', async ({ page }) => {
+  const errors = await H.open(page);
+  await startSam(page, 'gaard');
+  const c = await H.cdp(page);
+  let P = await samPieces(page);
+  expect(P.length).toBe(2);
+  for (const p of P) { await H.touchDrag(c, p.c, p.t); await H.sleep(250); }
+  await expect.poll(async () => (await samPieces(page)).every(p => p.done)).toBe(true);
+  await expect(page.locator('#sframe')).toHaveClass(/whole/);
+  await expect.poll(() => H.stars(page), { timeout: 12_000 }).toBe(1);
+  expect((await H.log(page)).some(e => e.k === 'say' && /siger|Det er/.test(e.text))).toBe(true);
+  await expect.poll(async () => (await samPieces(page)).length, { timeout: 8000 }).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test('Saml billedet: en brik tæt på sin plads klikker på plads, en langt væk gør ikke', async ({ page }) => {
+  await H.open(page);
+  await startSam(page, 'vild');
+  const c = await H.cdp(page);
+  const [a, b] = await samPieces(page);
+  await H.touchDrag(c, a.c, { x: b.t.x, y: b.t.y + 1 });          // på den andens plads
+  await H.sleep(500);
+  expect((await samPieces(page)).find(p => p.k === a.k).done).toBe(false);
+  const a2 = (await samPieces(page)).find(p => p.k === a.k);
+  await H.touchDrag(c, a2.c, { x: a.t.x + a.cell * .25, y: a.t.y - a.cell * .2 }); // upræcist, men tæt på
+  await expect.poll(async () => (await samPieces(page)).find(p => p.k === a.k).done).toBe(true);
+});
+
+test('Saml billedet: forældremenuen kan låse antallet af brikker', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'sn', '6');
+  await startSam(page, 'trafik');
+  expect((await samPieces(page)).length).toBe(6);
+});
+
+for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
+  test.describe(name, () => {
+    test.use({ viewport: vp });
+    test('Saml billedet med 8 brikker: alle brikker ligger synligt på skærmen og dækker ikke for hinanden', async ({ page }) => {
+      await H.open(page);
+      await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ sn: 8 })));
+      await page.reload();
+      await startSam(page, 'musik');
+      const r = await page.evaluate(() => {
+        const s = document.getElementById('sam').getBoundingClientRect();
+        const pcs = [...document.querySelectorAll('.spc')].map(e => { const a = e.getBoundingClientRect(), k = a.width * .12;
+          return { l: a.left + k, r: a.right - k, t: a.top + k, b: a.bottom - k, w: a.width - 2 * k, h: a.height - 2 * k }; });
+        let ov = 0; for (let i = 0; i < pcs.length; i++) for (let j = i + 1; j < pcs.length; j++) { const a = pcs[i], c = pcs[j];
+          ov = Math.max(ov, Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t)) / (a.w * a.h)); }
+        return { n: pcs.length, ov, ude: pcs.filter(a => a.l < s.left - 1 || a.r > s.right + 1 || a.t < s.top - 1 || a.b > s.bottom + 1).length, min: Math.min(...pcs.map(a => a.w)) };
+      });
+      expect(r.n).toBe(8);
+      expect(r.ude).toBe(0);
+      expect(r.ov).toBeLessThan(.1);
+      expect(r.min).toBeGreaterThan(50);
+    });
+  });
+}
