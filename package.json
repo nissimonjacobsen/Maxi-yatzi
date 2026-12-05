@@ -1,0 +1,11 @@
+{
+  "name": "maxi-yatzi",
+  "private": true,
+  "description": "Spil på GitHub Pages. package.json bruges kun til automatiske tests.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
