@@ -14,13 +14,18 @@ const INIT = `(() => {
   };
   const cancel = speechSynthesis.cancel.bind(speechSynthesis);
   speechSynthesis.cancel = function () { clearTimeout(window.__ttsT); return cancel(); };
-  const bufKey = new WeakMap();
+  const bufKey = new WeakMap(), abUrl = new WeakMap();
+  // den indtalte stemme hentes som filer: husk hvilken fil et ArrayBuffer kom fra
+  const f0 = window.fetch;
+  window.fetch = (...a) => f0(...a).then(r => { const url = String(a[0]); if (!/stemme\\//.test(url)) return r;
+    const ab = r.arrayBuffer.bind(r); r.arrayBuffer = () => ab().then(x => { abUrl.set(x, url); return x; }); return r; });
   const dec = AudioContext.prototype.decodeAudioData;
   // genkend lyden på indholdet (længde + bytes fra flere steder); flere lyde kan have samme filstørrelse
   const fp = (n, at) => [n, ...[.3, .45, .6, .75, .9].map(f => at(Math.floor(n * f)))].join(',');
   AudioContext.prototype.decodeAudioData = function (ab, ...r) {
-    const u = new Uint8Array(ab), key = fp(u.length, i => u[i]);
+    const u = new Uint8Array(ab), key = fp(u.length, i => u[i]), url = abUrl.get(ab);
     return dec.call(this, ab, ...r).then(b => {
+      if (url) { const h = url.match(/stemme\\/(\\w+)\\.mp3/)[1]; bufKey.set(b, 'say:' + Object.keys(VOX).find(t => VOX[t] === h)); return b; }
       if (!window.__fpMap && typeof SNDS !== 'undefined') { window.__fpMap = {}; for (const k in SNDS) { const s = atob(SNDS[k]); window.__fpMap[fp(s.length, i => s.charCodeAt(i))] = k; } }
       bufKey.set(b, window.__fpMap && window.__fpMap[key]); return b;
     });
@@ -35,6 +40,8 @@ const INIT = `(() => {
   const bs = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function () {
     const b = this.buffer, key = b && bufKey.get(b);
+    if (key && key.startsWith('say:')) { const text = key.slice(4); L.push({ t: now(), k: 'say', text, vox: true });
+      this.addEventListener('ended', () => L.push({ t: now(), k: 'sayEnd', text })); return bs.apply(this, arguments); }
     const kind = key ? 'mp3' : !b || b.length === 1 ? 'unlock' : Math.abs(b.duration - 2) < .01 ? 'noise' : Math.abs(b.duration - 1.8) < .01 ? 'guitar' : 'other';
     L.push({ t: now(), k: 'buf', kind, key });
     return bs.apply(this, arguments);
