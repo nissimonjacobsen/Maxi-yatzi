@@ -16,11 +16,13 @@ const INIT = `(() => {
   speechSynthesis.cancel = function () { clearTimeout(window.__ttsT); return cancel(); };
   const bufKey = new WeakMap();
   const dec = AudioContext.prototype.decodeAudioData;
+  // genkend lyden på indholdet (længde + bytes fra flere steder); flere lyde kan have samme filstørrelse
+  const fp = (n, at) => [n, ...[.3, .45, .6, .75, .9].map(f => at(Math.floor(n * f)))].join(',');
   AudioContext.prototype.decodeAudioData = function (ab, ...r) {
-    const n = ab.byteLength;
+    const u = new Uint8Array(ab), key = fp(u.length, i => u[i]);
     return dec.call(this, ab, ...r).then(b => {
-      if (!window.__lenMap && typeof SNDS !== 'undefined') { window.__lenMap = {}; for (const k in SNDS) window.__lenMap[atob(SNDS[k]).length] = k; }
-      bufKey.set(b, window.__lenMap && window.__lenMap[n]); return b;
+      if (!window.__fpMap && typeof SNDS !== 'undefined') { window.__fpMap = {}; for (const k in SNDS) { const s = atob(SNDS[k]); window.__fpMap[fp(s.length, i => s.charCodeAt(i))] = k; } }
+      bufKey.set(b, window.__fpMap && window.__fpMap[key]); return b;
     });
   };
   const sv = AudioParam.prototype.setValueAtTime;

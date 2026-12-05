@@ -342,3 +342,16 @@ test('lyden spiller aldrig flere gange oven i sig selv, når man trykker på hø
   const starts = (await H.since(page, m)).filter(e => e.k === 'buf' && e.kind === 'mp3' && e.key === id).length;
   expect(starts / rep).toBe(1);
 });
+
+test('alle figurer har tegning, lyd og navn, og hver kategori har mindst 14', async ({ page }) => {
+  await H.open(page);
+  const r = await page.evaluate(() => {
+    const per = {}; ITEMS.forEach(i => per[i.cat] = (per[i.cat] || 0) + 1);
+    const SYNTH = ['tromme', 'guitar', 'xylofon', 'trompet', 'klokke', 'rasleaeg', 'brandbil', 'skib'];
+    return { per, n: ITEMS.length, uden: ITEMS.filter(i => !FIGS[i.id] || !(SNDS[i.id] || SYNTH.includes(i.id)) || !i.ub || !i.be).map(i => i.id),
+      dubletter: ITEMS.length - new Set(ITEMS.map(i => i.id)).size };
+  });
+  expect(r.uden).toEqual([]);
+  expect(r.dubletter).toBe(0);
+  for (const c of ['gaard', 'vild', 'trafik', 'musik']) expect(r.per[c]).toBeGreaterThanOrEqual(14);
+});
