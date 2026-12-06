@@ -360,7 +360,7 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`;
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet',
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
@@ -462,13 +462,13 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
 for (const [w, h] of [[320, 480], [360, 560], [375, 553], [412, 780], [640, 300], [1024, 700]]) {
   test.describe(`forside ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
-    test('forside: alle tre spil-knapper kan ses hele på skærmen', async ({ page }) => {
+    test('forside: alle fire spil-knapper kan ses hele på skærmen', async ({ page }) => {
       await page.goto('/figurspil/');
       const r = await page.evaluate(() => [...document.querySelectorAll('#home .big')].map(e => {
         const b = e.getBoundingClientRect(), q = e.querySelector('.pic').getBoundingClientRect();
         return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, pw: q.width, ph: q.height };
       }));
-      expect(r.length).toBe(3);
+      expect(r.length).toBe(4);
       for (const x of r) {
         expect(x.top).toBeGreaterThanOrEqual(0);
         expect(x.bottom).toBeLessThanOrEqual(h);
@@ -477,6 +477,126 @@ for (const [w, h] of [[320, 480], [360, 560], [375, 553], [412, 780], [640, 300]
         expect(x.pw).toBeGreaterThan(50);
         expect(Math.abs(x.pw - x.ph)).toBeLessThan(2);
       }
+    });
+  });
+}
+
+// ---------- Farvelæg ----------
+async function startFar(page, cat) {
+  await page.getByRole('button', { name: 'Farvelæg' }).tap();
+  await page.getByRole('button', { name: H.CATS[cat] }).tap();
+  await expect(page.locator('#fpaper [data-r]').first()).toBeAttached();
+  await H.sleep(300);
+}
+// et punkt på skærmen, hvor flade r ligger øverst (ikke under et øje eller en anden flade)
+const farPoint = (page, r) => page.evaluate(r => {
+  const els = [...document.querySelectorAll(`#fpaper [data-r="${r}"]`)];
+  for (const e of els) { const b = e.getBoundingClientRect();
+    for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const x = b.left + b.width * i / 10, y = b.top + b.height * j / 10, h = document.elementFromPoint(x, y);
+      const q = h && h.closest('[data-r]'); if (q && +q.dataset.r === r) return { x, y }; } }
+  return null }, r);
+const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r]').forEach(e => { o[e.dataset.r] = e.getAttribute('fill') }); return o });
+const farRegions = async page => Object.keys(await farFills(page)).map(Number);
+async function farTapSwatch(page, label) { await page.locator(`#ftools [aria-label="${label}"]`).tap(); await H.sleep(150); }
+
+test('Farvelæg: tryk på en flade farver den; når alt er farvet, kommer lyd, ros, stjerne og tegningen i galleriet', async ({ page }) => {
+  await H.open(page);
+  await page.evaluate(() => localStorage.removeItem('figurspil-galleri'));
+  await startFar(page, 'gaard');
+  const c = await H.cdp(page), regs = await farRegions(page), names = ['Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun'];
+  expect(regs.length).toBeGreaterThanOrEqual(3);
+  expect(Object.values(await farFills(page)).every(f => f === '#fff')).toBe(true);
+  const m = await H.mark(page);
+  for (const r of regs) {
+    await farTapSwatch(page, names[r % 8]);
+    const pt = await farPoint(page, r); expect(pt).not.toBeNull();
+    await H.touchTap(c, pt); await H.sleep(120);
+  }
+  const fills = await farFills(page);
+  expect(Object.values(fills).every(f => f !== '#fff')).toBe(true);
+  await expect.poll(() => H.stars(page), { timeout: 15000 }).toBe(1);
+  const said = (await H.since(page, m)).filter(e => e.k === 'say').map(e => e.text);
+  expect(said).toContain('Rød');
+  expect(said).toContain('Sikke flotte farver!');
+  await expect(page.locator('#fnext')).toHaveClass(/pulse/);
+  const gal = await page.evaluate(() => JSON.parse(localStorage.getItem('figurspil-galleri')));
+  expect(gal.length).toBe(1);
+  expect(gal[0].c.every(x => x)).toBe(true);
+  // galleriet viser tegningen med de samme farver
+  await page.locator('#galBtn').tap();
+  await expect(page.locator('.gthumb')).toHaveCount(1);
+  const tf = await page.evaluate(() => [...document.querySelectorAll('.gthumb [data-r]')].map(e => e.getAttribute('fill')));
+  expect(tf.every(f => f !== '#fff')).toBe(true);
+  await page.locator('.gthumb').tap();
+  await expect(page.locator('#gbig')).toBeVisible();
+  await H.sleep(600);                                   // et tryk lige efter åbning lukker den ikke igen
+  await page.locator('#gbig').tap();
+  await expect(page.locator('#gbig')).toBeHidden();
+  // tilbage til tegningen, og pilen giver en ny tom tegning
+  await page.locator('#galS [data-back]').tap();
+  await expect(page.locator('#farS')).toBeVisible();
+  const nb = await page.locator('#fnext').boundingBox();   // pilen pulserer, så tryk direkte
+  await H.touchTap(c, { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 }); await H.sleep(300);
+  expect(Object.values(await farFills(page)).every(f => f === '#fff')).toBe(true);
+});
+
+test('Farvelæg: fortryd og viskelæder gør fladen hvid igen; en halv tegning kommer ikke i galleriet', async ({ page }) => {
+  await H.open(page);
+  await page.evaluate(() => localStorage.removeItem('figurspil-galleri'));
+  await startFar(page, 'vild');
+  const c = await H.cdp(page), [r0, r1] = await farRegions(page);
+  await farTapSwatch(page, 'Rød');
+  await H.touchTap(c, await farPoint(page, r0)); await H.sleep(150);
+  expect((await farFills(page))[r0]).toBe('#e8453c');
+  await page.locator('#fundo').tap(); await H.sleep(150);
+  expect((await farFills(page))[r0]).toBe('#fff');
+  await farTapSwatch(page, 'Blå');
+  await H.touchTap(c, await farPoint(page, r1)); await H.sleep(150);
+  expect((await farFills(page))[r1]).toBe('#3b7dd8');
+  await farTapSwatch(page, 'Viskelæder');
+  await H.touchTap(c, await farPoint(page, r1)); await H.sleep(150);
+  expect((await farFills(page))[r1]).toBe('#fff');
+  // øjne og andre detaljer bliver ikke farvet
+  const eyes = await page.evaluate(() => [...document.querySelectorAll('#fpaper svg ellipse[fill="#222"]')].length);
+  expect(eyes).toBeGreaterThan(0);
+  expect(await page.evaluate(() => localStorage.getItem('figurspil-galleri'))).toBeNull();
+});
+
+test('Farvelæg: forældremenuen kan vælge 4 farver; alle figurer i spillet har mindst 3 flader', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'fc', '4');
+  await startFar(page, 'musik');
+  await expect(page.locator('#ftools .sw[data-c]')).toHaveCount(5);   // 4 farver + viskelæder
+  await expect(page.locator('#fundo')).toHaveCount(1);
+  // tegn mange figurer: aldrig cykel, trekant, slange, rasleæg eller xylofon (for få flader)
+  const seen = new Set();
+  for (let k = 0; k < 12; k++) {
+    const n = await page.evaluate(() => new Set([...document.querySelectorAll('#fpaper [data-r]')].map(e => e.dataset.r)).size);
+    expect(n).toBeGreaterThanOrEqual(3);
+    seen.add(await page.locator('#fpaper').innerHTML());
+    await page.locator('#fnext').tap(); await H.sleep(80);
+  }
+  expect(seen.size).toBeGreaterThan(3);
+});
+
+for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
+  test.describe(name, () => {
+    test.use({ viewport: vp });
+    test('Farvelæg: tegningen og alle farver kan ses og rammes på skærmen', async ({ page }) => {
+      await H.open(page);
+      await startFar(page, 'trafik');
+      const r = await page.evaluate(() => {
+        const R = e => e.getBoundingClientRect();
+        return { p: R(document.getElementById('fpaper')), n: R(document.getElementById('fnext')), sw: [...document.querySelectorAll('#ftools .sw')].map(R), W: innerWidth, H: innerHeight };
+      });
+      const inside = b => b.left >= 0 && b.top >= 0 && b.right <= r.W + 0.5 && b.bottom <= r.H + 0.5;
+      const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      expect(inside(r.p)).toBe(true);
+      expect(r.p.width).toBeGreaterThan(150);
+      expect(r.sw.length).toBe(10);
+      for (const b of r.sw) { expect(inside(b)).toBe(true); expect(b.width).toBeGreaterThanOrEqual(36); expect(ov(b, r.p)).toBe(0); }
+      expect(inside(r.n)).toBe(true);
+      for (const b of r.sw) expect(ov(b, r.n)).toBe(0);
     });
   });
 }
