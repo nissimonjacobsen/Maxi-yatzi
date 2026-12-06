@@ -722,3 +722,28 @@ test('Farvelæg: et strøg bliver i den flade, det startede i, og en ring i farv
   await H.touchTap(c, await farPoint(page, other)); await H.sleep(300);
   if (sizes[regs.indexOf(other)] > 20) expect((await farFills(page))[other]).toBe('#fff');
 });
+
+test('Farvelæg: tegningerne er rene malebogstegninger – kun sort og hvidt, før man farver', async ({ page }) => {
+  await H.open(page);
+  await startFar(page, 'alle');
+  const bad = new Set(), seen = new Set();
+  for (let k = 0; k < 40; k++) {
+    const r = await page.evaluate(() => {
+      const col = s => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(s); if (!m) return 'ok';
+        const v = [+m[1], +m[2], +m[3]], l = (.2126 * v[0] + .7152 * v[1] + .0722 * v[2]) / 255, sat = (Math.max(...v) - Math.min(...v)) / 255;
+        return l > .95 || (l < .32 && sat < .25) ? 'ok' : s };
+      const sv = document.querySelector('#fpaper svg'), out = [];
+      for (const e of sv.querySelectorAll('path,rect,circle,ellipse,polygon,polyline,line')) {
+        if (e.closest('defs,#frip,g[clip-path]') || e.getClientRects().length === 0) continue;
+        const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        for (const v of [cs.fill === 'none' ? 'ok' : col(cs.fill), cs.stroke === 'none' ? 'ok' : col(cs.stroke)]) if (v !== 'ok') out.push(e.outerHTML.slice(0, 90) + ' → ' + v);
+      }
+      return { id: sv.innerHTML.length, out };
+    });
+    seen.add(r.id); r.out.forEach(x => bad.add(x));
+    const nb = await page.locator('#fnext').boundingBox(), c = await H.cdp(page);
+    await H.touchTap(c, { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 }); await H.sleep(60);
+  }
+  expect(seen.size).toBeGreaterThan(15);
+  expect([...bad]).toEqual([]);
+});

@@ -897,24 +897,65 @@ function sSnap(p,el){p.done=true;p.x=p.hx;p.y=p.hy;el.classList.add('anim','done
 // Flader uden kontur i samme farve, der ligger inde i en kontur-flade, følger med (fx fårets uld).
 // Øjne, næsebor og andre små detaljer beholder deres farve.
 const PAL=[['#e8453c','Rød'],['#ffd93b','Gul'],['#5cbf4a','Grøn'],['#3b7dd8','Blå'],['#ff9a2e','Orange'],['#9b5bd6','Lilla'],['#ff8fc0','Lyserød'],['#9a6233','Brun']];
-const FAR_SKIP=new Set(['xylofon']);
+const FAR_SKIP=new Set();
 let FAR=null;const REG={};
+// Malebogs-udgaven af en figur: kun sorte streger og sorte detaljer (øjne, næsebor …) – resten er hvidt og kan farves.
+// Hver flade med sort kontur kan farves. Flader uden kontur (aftegninger, skygger, en hvid halespids) hører til
+// den flade, de ligger i, og får dens farve. Farvede streger bliver sorte; gennemsigtige pletter (kinder) og løse
+// baggrunde (vand) fjernes. Øjnenes hvide og glimt bliver, som de er.
+const rgbOf=s=>{const m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s||'');if(!m)return null;const v=[+m[1],+m[2],+m[3]];
+  const l=(.2126*v[0]+.7152*v[1]+.0722*v[2])/255,sat=(Math.max(...v)-Math.min(...v))/255;return {l,a:m[4]===undefined?1:+m[4],dark:l<.3&&sat<.25}};
 function regionsOf(id){if(REG[id])return REG[id];
   const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:200px;height:200px;visibility:hidden';
   box.innerHTML=`<svg viewBox="0 0 200 200" width="200" height="200">${FIGS[id]}</svg>`;document.body.appendChild(box);
-  const all=[...box.firstElementChild.querySelectorAll('*')],SH=/^(path|rect|circle|ellipse|polygon|polyline|g)$/,regs=[],nf=c=>(c||'').trim().toLowerCase();
-  all.forEach((el,i)=>{const tag=el.tagName.toLowerCase();if(!SH.test(tag))return;
-    if(el.parentElement&&el.parentElement.closest('g.o'))return;
-    const f=nf(el.getAttribute('fill'));if(!f||f==='none'||f.startsWith('url'))return;
-    if(el.classList.contains('o')){regs.push({idx:[i],orig:f,bb:el.getBBox()});return}
-    if(tag==='g'||el.hasAttribute('opacity'))return;
-    const b=el.getBBox(),cx=b.x+b.width/2,cy=b.y+b.height/2;
-    for(let k=regs.length-1;k>=0;k--){const r=regs[k],q=r.bb;if(r.orig===f&&cx>=q.x&&cx<=q.x+q.width&&cy>=q.y&&cy<=q.y+q.height){r.idx.push(i);break}}});
-  box.remove();return REG[id]=regs.map(r=>r.idx)}
+  const all=[...box.firstElementChild.querySelectorAll('*')],SH=/^(path|rect|circle|ellipse|polygon|polyline|line)$/;
+  // en kontur-gruppe uden egen farve, hvor hver form har sin farve (hanens halefjer): hver form er sin egen flade
+  const split=g=>!g.hasAttribute('fill')&&!g.style.fill&&[...g.children].every(c=>c.hasAttribute('fill'));
+  const info=all.map((el,i)=>{const tag=el.tagName.toLowerCase(),go=el.closest('g.o');if(!SH.test(tag)&&!(tag==='g'&&el.classList.contains('o')&&!split(el)))return null;
+    if(go&&go!==el&&!split(go))return {i,el,part:go};const cs=getComputedStyle(el),S=cs.stroke==='none'?null:rgbOf(cs.stroke);
+    // en streg uden angivet fyld er bare en streg (browseren ville ellers regne den for sort fyldt)
+    const F=cs.fill==='none'||(S&&!el.closest('[fill]')&&!el.style.fill)?null:rgbOf(cs.fill);
+    let bb=null;try{bb=el.getBBox()}catch(_){}
+    const op=+cs.opacity*(F?+cs.fillOpacity:1)*(el.parentElement?+getComputedStyle(el.parentElement).opacity:1);
+    return {i,el,tag,F,S,sw:parseFloat(cs.strokeWidth)||0,op,bb,area:bb?bb.width*bb.height:0}}).filter(Boolean);
+  const isRegion=x=>!x.part&&x.F&&x.F.a>0&&x.op>=.99&&(x.el.classList.contains('o')||(x.el.parentElement&&x.el.parentElement.matches('g.o'))||(x.S&&x.S.l<.3&&x.sw>=2));
+  const regs=info.filter(isRegion).map(x=>({o:x,idx:[x.i]}));
+  // punkt (i elementets egne koordinater) -> ligger det i fladen R?
+  const inside=(x,px,py)=>{const m=x.el.getCTM();if(!m)return null;const p=new DOMPoint(px,py).matrixTransform(m);
+    return R=>{const sh=R.o.tag==='g'?[...R.o.el.querySelectorAll('path,rect,circle,ellipse,polygon')]:[R.o.el];
+      return sh.some(e=>{const em=e.getCTM();if(!em)return false;try{return e.isPointInFill(p.matrixTransform(em.inverse()))}catch(_){return false}})}};
+  const hide=[],ink=[],white=[];
+  for(const x of info){if(x.part||isRegion(x))continue;
+    if(x.op<.99||(x.F&&x.F.a<.99)){hide.push(x.i);continue}                    // gennemsigtigt (kinder, skygger)
+    if(!x.F){if(x.S&&x.S.l>.85)hide.push(x.i);else if(x.S&&!x.S.dark){if(x.sw>=5)white.push([x.i,x.sw]);else ink.push(x.i)}continue}   // streg: sort (tyk farvet streg: hvid), eller væk hvis hvid
+    if(x.F.dark)continue;                                                    // sort detalje (øje, næsebor, plet)
+    // lyst felt med en mørk ting midt i (øjets hvide) eller et lille glimt oven på noget mørkt: behold
+    const c=x.bb&&[x.bb.x+x.bb.width/2,x.bb.y+x.bb.height/2];
+    if(x.F.l>.9&&x.area<60){continue}
+    if(x.F.l>.85&&info.some(y=>y.i>x.i&&!y.part&&y.F&&y.F.dark&&y.bb&&y.area<x.area&&(()=>{const m=y.el.getCTM(),mx=x.el.getCTM();if(!m||!mx)return false;
+        const q=new DOMPoint(y.bb.x+y.bb.width/2,y.bb.y+y.bb.height/2).matrixTransform(m).matrixTransform(mx.inverse());return x.el.isPointInFill?x.el.isPointInFill(q):false})()))continue;
+    if(x.S&&!x.S.dark)ink.push(x.i);
+    const t=c&&inside(x,c[0],c[1]);let R=null;
+    if(t){for(let k=regs.length-1;k>=0;k--)if(regs[k].o.i<x.i&&t(regs[k])){R=regs[k];break}
+      if(!R)R=regs.find(r=>r.o.i>x.i&&t(r))||null}
+    if(R)R.idx.push(x.i);else hide.push(x.i)}                                // løs baggrund (vand) uden flade
+  box.remove();const out=regs.map(r=>r.idx);out.hide=hide;out.ink=ink;out.white=white;return REG[id]=out}
 const farOk=it=>!FAR_SKIP.has(it.id)&&regionsOf(it.id).length>=3;
-// farv en figur i et svg-element med farverne c (null = hvid)
-function farPaint(svgEl,id,c){const all=svgEl.querySelectorAll('*');regionsOf(id).forEach((idx,r)=>idx.forEach(i=>{const el=all[i];if(!el)return;el.setAttribute('fill',c[r]||'#fff');el.dataset.r=r}))}
-const farSvg=(id,c,cls='')=>{const d=document.createElement('div');d.innerHTML=`<svg viewBox="0 0 200 200" class="${cls}" aria-hidden="true">${FIGS[id]}</svg>`;farPaint(d.firstElementChild,id,c);return d.innerHTML};
+// sæt en flades farve (en gruppe-flade: også alle dens former)
+function farFillEl(e,c){const v=c||'#fff';for(const x of [e,...e.querySelectorAll('path,rect,circle,ellipse,polygon')]){if(x!==e&&x.getAttribute('fill')==='none')continue;x.setAttribute('fill',v);x.style.fill=v}}
+// byg malebogs-tegningen med farverne c (null = hvid); els[r] = fladens elementer
+function farBuild(id,c,cls=''){const d=document.createElement('div');d.innerHTML=`<svg viewBox="0 0 200 200" class="${cls}" aria-hidden="true">${FIGS[id]}</svg>`;
+  const sv=d.firstElementChild,all=sv.querySelectorAll('*'),R=regionsOf(id);
+  for(const i of R.hide)if(all[i])all[i].style.display='none';
+  for(const i of R.ink)if(all[i])all[i].style.stroke='#2a2a2a';
+  // tykke farvede streger (hale, snabel, trekant): hvidt "rør" med sort kant
+  for(const [i,w] of R.white){const e=all[i];if(!e)continue;const k=e.cloneNode(false);k.style.stroke='#2a2a2a';k.style.strokeWidth=(w+5)+'px';k.removeAttribute('id');e.before(k);e.style.stroke='#fff'}
+  const els=R.map((idx,r)=>idx.map(i=>all[i]).filter(Boolean));
+  els.forEach((es,r)=>{es.forEach(e=>{farFillEl(e,c[r]);e.dataset.r=r});
+    // fladens løse dele lægges lige over dens kontur-flade, så de ikke dækker andre flader
+    let at=es[0];for(const e of es.slice(1))if(e.parentNode===at.parentNode){at.after(e);at=e}});
+  return {sv,els}}
+const farSvg=(id,c,cls='')=>farBuild(id,c,cls).sv.outerHTML;
 // galleriet gemmes kun på telefonen (højst 60 tegninger, nyeste først)
 const GKEY='figurspil-galleri';
 const galLoad=()=>{try{return JSON.parse(localStorage.getItem(GKEY)||'[]')}catch(e){return[]}};
@@ -923,9 +964,7 @@ function farStore(){if(!FAR||!FAR.done)return;const a=galLoad(),i=a.findIndex(x=
 function newFar(){busy=false;const P=pool().filter(farOk);let it;for(let k=0;k<8;k++){it=P[rnd(P.length)];if(!FAR||it.id!==FAR.it.id)break}
   const nc=Math.min(ST.fc||8,8),sel=FAR&&FAR.sel<nc?FAR.sel:0;
   FAR={it,c:Array(regionsOf(it.id).length).fill(null),hist:[],done:false,sel,key:Date.now()+'-'+rnd(1e6)};fP=null;
-  $('fpaper').innerHTML=farSvg(it.id,FAR.c);const sv=$('fpaper').firstElementChild,all=sv.querySelectorAll('*');
-  // husk fladernes elementer, før malelagene sættes ind
-  FAR.els=regionsOf(it.id).map(idx=>idx.map(i=>all[i]).filter(Boolean));
+  const B=farBuild(it.id,FAR.c);$('fpaper').replaceChildren(B.sv);const sv=B.sv;FAR.els=B.els;
   FAR.pl=FAR.els.map((els,r)=>farLayer(sv,els,r));
   sv.insertAdjacentHTML('beforeend','<g id="frip"></g>');
   $('fnext').classList.remove('pulse');drawTools();drawStars()}
@@ -958,7 +997,7 @@ function farLayer(sv,els,r){const o=els[0],par=o.parentNode,uid='fc'+(++farUid);
   defs.appendChild(cp);
   const pg=document.createElementNS(NS,'g');pg.setAttribute('clip-path',`url(#${uid})`);pg.dataset.r=r;
   els.filter(e=>e.parentNode===par).pop().after(pg);
-  const ol=o.cloneNode(true);delete ol.dataset.r;ol.setAttribute('fill','none');ol.querySelectorAll('[fill]').forEach(x=>x.setAttribute('fill','none'));ol.querySelectorAll('[data-r]').forEach(x=>delete x.dataset.r);ol.style.pointerEvents='none';pg.after(ol);
+  const ol=o.cloneNode(true);delete ol.dataset.r;for(const x of [ol,...ol.querySelectorAll('*')]){if(x.hasAttribute('fill')||x===ol)x.setAttribute('fill','none');x.style.fill='none'}ol.querySelectorAll('[data-r]').forEach(x=>delete x.dataset.r);ol.style.pointerEvents='none';pg.after(ol);
   const S=new Map();
   for(const [e,g] of shapes){let bb;try{bb=e.getBBox()}catch(_){continue}
     const m1=e.transform&&e.transform.baseVal.consolidate(),m2=g&&g.transform.baseVal.consolidate();
@@ -981,7 +1020,7 @@ function strokeMove(s,X,Y){const pl=FAR.pl[s.r],p=farLocal(pl,X,Y);if(!p)return;
   coverLine(pl,s.el._col,l,[p.x,p.y]);a.push([p.x,p.y]);s.el.setAttribute('d',s.el.getAttribute('d')+`L${p.x.toFixed(1)} ${p.y.toFixed(1)}`)}
 // er det meste af fladen malet, fyldes den helt ud i den farve
 function farFull(r){const pl=FAR.pl[r];if(pl.cov&&pl.cov.size>=Math.max(1,visPts(pl).length*.6))farFill(r,pl.col)}
-function farRefresh(r){FAR.els[r].forEach(e=>e.setAttribute('fill',FAR.c[r]||'#fff'))}
+function farRefresh(r){FAR.els[r].forEach(e=>farFillEl(e,FAR.c[r]))}
 function farFill(r,col){const v=col==='#fff'?null:col,pl=FAR.pl[r];
   const old=[...pl.g.children];pl.cov=null;pl.col=null;FAR.hist=FAR.hist.filter(h=>!(h.t==='s'&&old.includes(h.el)));
   old.forEach(e=>{e.style.transition='opacity .35s';e.style.opacity=0});setTimeout(()=>old.forEach(e=>e.remove()),400);
@@ -1015,10 +1054,15 @@ function paintAt(X,Y){let r=fP.lock;if(r===undefined){r=farPick(X,Y);if(r<0)retu
 function ghost(X,Y,ring){if(!fP.gh){const d=document.createElement('div');d.className='fdrag';d.style.setProperty('--col',farColor());if(FAR.sel<0)d.innerHTML=ERASE;document.body.appendChild(d);fP.gh=d}
   fP.gh.classList.toggle('ring',!!ring);fP.gh.style.transform=`translate(${X}px,${Y}px)`}
 const inPaper=(X,Y)=>{const b=$('fpaper').getBoundingClientRect();return X>=b.left&&X<=b.right&&Y>=b.top&&Y<=b.bottom};
-$('fpaper').addEventListener('pointerdown',e=>{if(!FAR||fP)return;e.preventDefault();const r=farHit(e.clientX,e.clientY);
+// Telefonen kan "tage" fingeren (stryg fra kanten, besked på skærmen) uden at sige, at den er løftet.
+// En ny første finger betyder altid, at det gamle strøg er slut – så spillet kan aldrig låse fast.
+function farReset(){if(fP&&fP.gh)fP.gh.remove();fP=null}
+const farStale=e=>{if(!fP)return false;if(fP.id===e.pointerId||!e.isPrimary)return true;farReset();return false};
+addEventListener('blur',()=>farReset());document.addEventListener('visibilitychange',()=>farReset());
+$('fpaper').addEventListener('pointerdown',e=>{if(!FAR||farStale(e))return;e.preventDefault();const r=farHit(e.clientX,e.clientY);
   fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pal:false,s:null,lock:r>=0?r:undefined};ghost(e.clientX,e.clientY,true);
   if(r>=0&&!farSame(r)){fP.s=strokeStart(r,e.clientX,e.clientY);farFull(r)}});
-$('ftools').addEventListener('pointerdown',e=>{const b=e.target.closest('.sw[data-c]');if(!b||!FAR||fP)return;e.preventDefault();farSelect(+b.dataset.c);
+$('ftools').addEventListener('pointerdown',e=>{const b=e.target.closest('.sw[data-c]');if(!b||!FAR||farStale(e))return;e.preventDefault();farSelect(+b.dataset.c);
   fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pal:true,s:null}});
 document.addEventListener('pointermove',e=>{if(!fP||e.pointerId!==fP.id||!FAR)return;
   if(!fP.moved){if(Math.hypot(e.clientX-fP.x0,e.clientY-fP.y0)<10)return;fP.moved=true}
@@ -1030,7 +1074,7 @@ function holdClear(home){if(!fHold)return;const h=fHold;fHold=null;clearTimeout(
   if(home){const b=document.querySelector(`#ftools .sw[data-c="${h.c}"]`),r=b&&b.getBoundingClientRect();h.gh.classList.remove('wait');h.gh.classList.add('home');
     if(r)h.gh.style.transform=`translate(${r.left+r.width/2}px,${r.top+r.height/2}px) scale(.5)`;setTimeout(()=>h.gh.remove(),400)}else h.gh.remove()}
 document.addEventListener('pointerdown',e=>{if(!fHold)return;const h=fHold;if(e.target.closest&&e.target.closest('#ftools .sw')){holdClear(true);return}
-  if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<80&&FAR&&!fP){e.preventDefault();e.stopPropagation();clearTimeout(h.t);fHold=null;h.gh.classList.remove('wait');
+  if(fP&&e.isPrimary&&fP.id!==e.pointerId)farReset();if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<80&&FAR&&!fP){e.preventDefault();e.stopPropagation();clearTimeout(h.t);fHold=null;h.gh.classList.remove('wait');
     fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:true,pal:true,s:null,gh:h.gh};h.gh.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;return}
   holdClear(true)},true);
 function farUp(e){if(!fP||e.pointerId!==fP.id)return;const p=fP;fP=null;if(!p.gh)return;
