@@ -495,7 +495,7 @@ const farPoint = (page, r) => page.evaluate(r => {
     for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const x = b.left + b.width * i / 10, y = b.top + b.height * j / 10, h = document.elementFromPoint(x, y);
       const q = h && h.closest('[data-r]'); if (q && +q.dataset.r === r) return { x, y }; } }
   return null }, r);
-const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r]').forEach(e => { o[e.dataset.r] = e.getAttribute('fill') }); return o });
+const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r][fill]').forEach(e => { o[e.dataset.r] = e.getAttribute('fill') }); return o });
 const farRegions = async page => Object.keys(await farFills(page)).map(Number);
 async function farTapSwatch(page, label) { await page.locator(`#ftools [aria-label="${label}"]`).tap(); await H.sleep(150); }
 
@@ -601,23 +601,69 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
   });
 }
 
-test('Farvelæg: en farve kan trækkes direkte over på en flade', async ({ page }) => {
+// punkter (skærm) inde i flade r, hvor fladen ligger øverst – til at male hen over den
+const farGrid = (page, r, step = 8) => page.evaluate(([r, step]) => {
+  const out = [], b = [...document.querySelectorAll(`#fpaper [data-r="${r}"][fill]`)].map(e => e.getBoundingClientRect())
+    .reduce((a, x) => ({ l: Math.min(a.l, x.left), t: Math.min(a.t, x.top), r: Math.max(a.r, x.right), b: Math.max(a.b, x.bottom) }), { l: 1e9, t: 1e9, r: -1e9, b: -1e9 });
+  for (let y = b.t + step / 2, k = 0; y < b.b; y += step, k++) {
+    const row = []; for (let x = b.l + step / 2; x < b.r; x += step) { const h = document.elementFromPoint(x, y), q = h && h.closest('[data-r]'); if (q && +q.dataset.r === r) row.push({ x, y }) }
+    out.push(...(k % 2 ? row.reverse() : row));
+  }
+  return out }, [r, step]);
+async function touchPath(c, pts) {
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pts[0].x, y: pts[0].y, id: 1 }] });
+  for (const p of pts.slice(1)) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y, id: 1 }] }); await H.sleep(8); }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+const strokes = page => page.evaluate(() => [...document.querySelectorAll('#fpaper g[clip-path] path')].filter(e => e.style.opacity !== '0').map(e => ({ r: +e.parentNode.dataset.r, col: e.getAttribute('stroke') })));
+
+test('Farvelæg: man maler med fingeren inden for stregerne, og fladen fyldes ud, når det meste er malet', async ({ page }) => {
+  await H.open(page);
+  await startFar(page, 'gaard');
+  const c = await H.cdp(page), regs = await farRegions(page);
+  // størst flade (kroppen)
+  const sizes = await Promise.all(regs.map(async r => (await farGrid(page, r)).length));
+  const r = regs[sizes.indexOf(Math.max(...sizes))];
+  const pts = await farGrid(page, r);
+  await farTapSwatch(page, 'Blå');
+  // et kort strøg: maling, men fladen er ikke fyldt
+  await touchPath(c, pts.slice(0, 4)); await H.sleep(150);
+  let s = await strokes(page);
+  expect(s.length).toBeGreaterThan(0);
+  expect(s.every(x => x.r === r && x.col === '#3b7dd8')).toBe(true);
+  expect((await farFills(page))[r]).toBe('#fff');
+  // fortryd fjerner strøget
+  await page.locator('#fundo').tap(); await H.sleep(150);
+  expect((await strokes(page)).length).toBe(0);
+  // mal hen over hele fladen: den fyldes ud med farven, og strøgene forsvinder
+  await touchPath(c, pts); await H.sleep(600);
+  expect((await farFills(page))[r]).toBe('#3b7dd8');
+  expect((await strokes(page)).length).toBe(0);
+  // ingen andre flader har fået farve
+  const f = await farFills(page);
+  expect(regs.filter(x => x !== r).every(x => f[x] === '#fff')).toBe(true);
+});
+
+test('Farvelæg: en farve kan trækkes direkte fra paletten ind i tegningen og male', async ({ page }) => {
   await H.open(page);
   await startFar(page, 'gaard');
   const c = await H.cdp(page), [r0, r1] = await farRegions(page);
   const sw = await page.locator('#ftools [aria-label="Grøn"]').boundingBox();
-  await H.touchDrag(c, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, await farPoint(page, r0));
+  const end = await farPoint(page, r0);
+  await H.touchDrag(c, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, end);
   await H.sleep(200);
-  expect((await farFills(page))[r0]).toBe('#5cbf4a');
+  const s = await strokes(page), f = await farFills(page);
+  expect(s.some(x => x.col === '#5cbf4a') || f[r0] === '#5cbf4a').toBe(true);
   await expect(page.locator('#ftools [aria-label="Grøn"]')).toHaveClass(/on/);
   await expect(page.locator('.fdrag')).toHaveCount(0);
   // slippes farven uden for tegningen, sker der intet med tegningen
+  const before = (await strokes(page)).length;
   const sw2 = await page.locator('#ftools [aria-label="Lilla"]').boundingBox();
   await H.touchDrag(c, { x: sw2.x + sw2.width / 2, y: sw2.y + sw2.height / 2 }, { x: 5, y: 120 });
   await H.sleep(200);
-  expect((await farFills(page))[r1]).toBe('#fff');
+  expect((await strokes(page)).length).toBe(before);
   await expect(page.locator('.fdrag')).toHaveCount(0);
-  // et almindeligt tryk på en farve og så på figuren virker stadig
+  // og et hurtigt tryk på figuren fylder stadig en hel flade
   await farTapSwatch(page, 'Gul');
   await H.touchTap(c, await farPoint(page, r1)); await H.sleep(150);
   expect((await farFills(page))[r1]).toBe('#ffd93b');
