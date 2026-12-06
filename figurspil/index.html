@@ -120,6 +120,9 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 #farS,#farS *{touch-action:none}  /* intet her kan scrolles: browseren må aldrig afbryde et strøg eller et træk */
 .fdrag{position:fixed;left:-36px;top:-36px;width:72px;height:72px;border-radius:50%;border:4px solid var(--ink);pointer-events:none;z-index:50;box-shadow:0 10px 14px rgba(0,0,0,.3);display:grid;place-items:center}
 .fdrag svg{width:60%;height:60%}
+.fdrag{background:var(--col)}
+.fdrag.ring{background:transparent;border:8px solid var(--col);box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(0,0,0,.35)}
+.fdrag.ring svg{display:none}
 .fdrag.wait{animation:fwait .8s ease-in-out infinite alternate}
 @keyframes fwait{to{box-shadow:0 0 0 10px rgba(255,255,255,.7),0 10px 14px rgba(0,0,0,.3)}}
 .fdrag.home{transition:transform .35s ease-in,opacity .35s;opacity:0}
@@ -749,7 +752,7 @@ $('cards').onclick=e=>{const b=e.target.closest('.card');if(!b||busy)return;cons
   else{// mange hurtige tryk: kun ét forkert svar pr. 600 ms, og kun det seneste gentager lyden
    const now=Date.now();if(now-lastWrong<600){tapTok--;return}lastWrong=now;
    hush();b.classList.add('wig');sfx('boing');say(praise(it),()=>{if(g===gen&&t===tapTok&&!busy)setTimeout(()=>{if(g===gen&&t===tapTok&&!busy)sound(target)},300)})}};
-addEventListener('resize',()=>{if(!$('samS').classList.contains('hide'))samLayout();if(!$('farS').classList.contains('hide'))farLayout();if(!$('cats').classList.contains('hide'))catLayout();if(!$('lyt').classList.contains('hide')&&choices.length)$('cards').style.setProperty('--cs',cardSize(choices.length)+'px');if(!$('puzS').classList.contains('hide'))layout()});
+addEventListener('resize',()=>{if(FAR&&FAR.pl)FAR.pl.forEach(pl=>{pl.vp=null;pl.cov=null;pl.col=null});if(!$('samS').classList.contains('hide'))samLayout();if(!$('farS').classList.contains('hide'))farLayout();if(!$('cats').classList.contains('hide'))catLayout();if(!$('lyt').classList.contains('hide')&&choices.length)$('cards').style.setProperty('--cs',cardSize(choices.length)+'px');if(!$('puzS').classList.contains('hide'))layout()});
 
 /* ---------- Puslespil ---------- */
 let PZ=null;
@@ -961,10 +964,14 @@ function farLayer(sv,els,r){const o=els[0],par=o.parentNode,uid='fc'+(++farUid);
     const m1=e.transform&&e.transform.baseVal.consolidate(),m2=g&&g.transform.baseVal.consolidate();
     for(let x=bb.x+2;x<bb.x+bb.width;x+=4)for(let y=bb.y+2;y<bb.y+bb.height;y+=4){let ok=false;try{ok=e.isPointInFill(new DOMPoint(x,y))}catch(_){}
       if(!ok)continue;let p=new DOMPoint(x,y);if(m1)p=p.matrixTransform(m1.matrix);if(m2)p=p.matrixTransform(m2.matrix);S.set(Math.round(p.x/4)+','+Math.round(p.y/4),[p.x,p.y])}}
-  return {g:pg,pts:[...S.values()],cov:null,col:null}}
+  return {g:pg,r,pts:[...S.values()],vp:null,cov:null,col:null}}
+// kun de målepunkter, der kan ses (en flade kan ligge delvist bag en anden, fx kroppen bag hovedet)
+function visPts(pl){if(pl.vp)return pl.vp;const m=pl.g.getScreenCTM(),P=$('fpaper');if(!m)return pl.pts;
+  pl.vp=pl.pts.filter(([x,y])=>{const q=new DOMPoint(x,y).matrixTransform(m),el=document.elementFromPoint(q.x,q.y),t=el&&el.closest('[data-r]');return t&&P.contains(t)&&+t.dataset.r===pl.r});
+  if(pl.vp.length<3)pl.vp=pl.pts;return pl.vp}
 const farColor=()=>FAR.sel<0?'#fff':PAL[FAR.sel][0];
 function farLocal(pl,X,Y){const m=pl.g.getScreenCTM();return m?new DOMPoint(X,Y).matrixTransform(m.inverse()):null}
-function cover(pl,col,x,y){if(pl.col!==col){pl.col=col;pl.cov=new Set()}const R2=(BR+1)**2;pl.pts.forEach((q,i)=>{if((q[0]-x)**2+(q[1]-y)**2<=R2)pl.cov.add(i)})}
+function cover(pl,col,x,y){if(pl.col!==col){pl.col=col;pl.cov=new Set()}const R2=(BR+1)**2;visPts(pl).forEach((q,i)=>{if((q[0]-x)**2+(q[1]-y)**2<=R2)pl.cov.add(i)})}
 function coverLine(pl,col,a,b){const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let i=1;i<=n;i++)cover(pl,col,a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)}
 function strokeStart(r,X,Y){const pl=FAR.pl[r],p=farLocal(pl,X,Y);if(!p)return null;const col=farColor(),el=document.createElementNS(NS,'path');
   for(const [k,v] of [['fill','none'],['stroke',col],['stroke-width',BR*2],['stroke-linecap','round'],['stroke-linejoin','round']])el.setAttribute(k,v);
@@ -973,7 +980,7 @@ function strokeStart(r,X,Y){const pl=FAR.pl[r],p=farLocal(pl,X,Y);if(!p)return n
 function strokeMove(s,X,Y){const pl=FAR.pl[s.r],p=farLocal(pl,X,Y);if(!p)return;const a=s.el._pts,l=a[a.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<1.5)return;
   coverLine(pl,s.el._col,l,[p.x,p.y]);a.push([p.x,p.y]);s.el.setAttribute('d',s.el.getAttribute('d')+`L${p.x.toFixed(1)} ${p.y.toFixed(1)}`)}
 // er det meste af fladen malet, fyldes den helt ud i den farve
-function farFull(r){const pl=FAR.pl[r];if(pl.cov&&pl.cov.size>=Math.max(1,pl.pts.length*.6))farFill(r,pl.col)}
+function farFull(r){const pl=FAR.pl[r];if(pl.cov&&pl.cov.size>=Math.max(1,visPts(pl).length*.6))farFill(r,pl.col)}
 function farRefresh(r){FAR.els[r].forEach(e=>e.setAttribute('fill',FAR.c[r]||'#fff'))}
 function farFill(r,col){const v=col==='#fff'?null:col,pl=FAR.pl[r];
   const old=[...pl.g.children];pl.cov=null;pl.col=null;FAR.hist=FAR.hist.filter(h=>!(h.t==='s'&&old.includes(h.el)));
@@ -995,23 +1002,27 @@ function farSelect(c){if(FAR.sel!==c){FAR.sel=c;document.querySelectorAll('#ftoo
 function farPick(x,y){const P=$('fpaper');for(const el of document.elementsFromPoint(x,y)){const r=el.closest&&el.closest('[data-r]');if(r&&P.contains(r))return +r.dataset.r;if(el===P)break}return -1}
 function farHit(x,y){let r=farPick(x,y);if(r>=0)return r;
   for(const d of[10,20,30])for(let a=0;a<8;a++){r=farPick(x+Math.cos(a*Math.PI/4)*d,y+Math.sin(a*Math.PI/4)*d);if(r>=0)return r}return -1}
-// Fingeren maler: i den flade, fingeren er over (ét strøg pr. flade). Man kan også trække direkte fra en farve ind i tegningen.
-// Et hurtigt tryk uden at flytte fingeren fylder hele fladen.
+// Fingeren maler i den flade, hvor den først rører tegningen. Man kan også trække direkte fra en farve ind i tegningen.
+// Et tryk laver en klat maling (små flader fyldes straks, fordi klatten dækker det meste).
 let fP=null;
 // samme farve oven på en flade, der allerede har den, gør ingenting
 const farSame=r=>FAR.c[r]===(farColor()==='#fff'?null:farColor());
-function paintAt(X,Y){const r=farPick(X,Y);if(r<0||farSame(r)){fP.s=null;return}
-  if(!fP.s||fP.s.r!==r)fP.s=strokeStart(r,X,Y);else strokeMove(fP.s,X,Y);farFull(r)}
-function ghost(X,Y){if(!fP.gh){const d=document.createElement('div');d.className='fdrag';d.style.background=farColor();if(FAR.sel<0)d.innerHTML=ERASE;document.body.appendChild(d);fP.gh=d}
-  fP.gh.style.transform=`translate(${X}px,${Y}px)`}
+// Et strøg bliver i den flade, det startede i (klippet til fladen), så man ikke kommer til at male nabofladen.
+function paintAt(X,Y){let r=fP.lock;if(r===undefined){r=farPick(X,Y);if(r<0)return;fP.lock=r}
+  if(farSame(r)){fP.s=null;return}
+  if(!fP.s)fP.s=strokeStart(r,X,Y);else strokeMove(fP.s,X,Y);farFull(r)}
+// farven vises om fingeren: en fyldt klat, når den trækkes fra paletten, og en ring, mens der males
+function ghost(X,Y,ring){if(!fP.gh){const d=document.createElement('div');d.className='fdrag';d.style.setProperty('--col',farColor());if(FAR.sel<0)d.innerHTML=ERASE;document.body.appendChild(d);fP.gh=d}
+  fP.gh.classList.toggle('ring',!!ring);fP.gh.style.transform=`translate(${X}px,${Y}px)`}
 const inPaper=(X,Y)=>{const b=$('fpaper').getBoundingClientRect();return X>=b.left&&X<=b.right&&Y>=b.top&&Y<=b.bottom};
 $('fpaper').addEventListener('pointerdown',e=>{if(!FAR||fP)return;e.preventDefault();const r=farHit(e.clientX,e.clientY);
-  fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pal:false,s:null,r};if(r>=0&&!farSame(r)){fP.s=strokeStart(r,e.clientX,e.clientY)}});
+  fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pal:false,s:null,lock:r>=0?r:undefined};ghost(e.clientX,e.clientY,true);
+  if(r>=0&&!farSame(r)){fP.s=strokeStart(r,e.clientX,e.clientY);farFull(r)}});
 $('ftools').addEventListener('pointerdown',e=>{const b=e.target.closest('.sw[data-c]');if(!b||!FAR||fP)return;e.preventDefault();farSelect(+b.dataset.c);
   fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pal:true,s:null}});
 document.addEventListener('pointermove',e=>{if(!fP||e.pointerId!==fP.id||!FAR)return;
   if(!fP.moved){if(Math.hypot(e.clientX-fP.x0,e.clientY-fP.y0)<10)return;fP.moved=true}
-  if(inPaper(e.clientX,e.clientY)){if(fP.gh){fP.gh.remove();fP.gh=null}paintAt(e.clientX,e.clientY)}else{fP.s=null;if(fP.pal)ghost(e.clientX,e.clientY)}});
+  if(inPaper(e.clientX,e.clientY)){ghost(e.clientX,e.clientY,true);paintAt(e.clientX,e.clientY)}else{fP.s=null;if(fP.pal)ghost(e.clientX,e.clientY,false);else if(fP.gh){fP.gh.remove();fP.gh=null}}});
 // Små fingre slipper ofte skærmen et øjeblik. Løftes fingeren, mens en farve trækkes (uden for tegningen),
 // bliver farveklatten liggende et par sekunder, så man kan tage fat i den igen. Ellers flyver den hjem.
 let fHold=null;
@@ -1022,15 +1033,9 @@ document.addEventListener('pointerdown',e=>{if(!fHold)return;const h=fHold;if(e.
   if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<80&&FAR&&!fP){e.preventDefault();e.stopPropagation();clearTimeout(h.t);fHold=null;h.gh.classList.remove('wait');
     fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:true,pal:true,s:null,gh:h.gh};h.gh.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;return}
   holdClear(true)},true);
-function farUp(e){if(!fP||e.pointerId!==fP.id)return;const p=fP;fP=null;
-  if(p.gh){if(p.pal&&FAR&&!$('farS').classList.contains('hide')){holdClear(false);const m=/translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(p.gh.style.transform);
-      fHold={gh:p.gh,c:FAR.sel,x:m?+m[1]:e.clientX,y:m?+m[2]:e.clientY,t:setTimeout(()=>holdClear(true),2500)};p.gh.classList.add('wait')}else p.gh.remove()}
-  if(!FAR||e.type!=='pointerup'||p.pal||p.moved)return;
-  // et tryk: fjern prikken og fyld hele fladen
-  if(p.r<0)return;if(p.s){p.s.el.remove();FAR.hist=FAR.hist.filter(h=>h.el!==p.s.el);recover(p.r)}
-  const sv=$('fpaper').firstElementChild,q=new DOMPoint(p.x0,p.y0).matrixTransform(sv.getScreenCTM().inverse());
-  $('frip').insertAdjacentHTML('beforeend',`<circle class="ripple" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="34" fill="${farColor()}" stroke="#2a2a2a" stroke-opacity=".2"/>`);
-  const rp=$('frip').lastElementChild;setTimeout(()=>rp.remove(),500);farFill(p.r,farColor())}
+function farUp(e){if(!fP||e.pointerId!==fP.id)return;const p=fP;fP=null;if(!p.gh)return;
+  if(p.pal&&FAR&&!$('farS').classList.contains('hide')&&!p.gh.classList.contains('ring')){holdClear(false);const m=/translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(p.gh.style.transform);
+    fHold={gh:p.gh,c:FAR.sel,x:m?+m[1]:e.clientX,y:m?+m[2]:e.clientY,t:setTimeout(()=>holdClear(true),2500)};p.gh.classList.add('wait')}else p.gh.remove()}
 document.addEventListener('pointerup',farUp);document.addEventListener('pointercancel',farUp);
 $('fnext').onclick=()=>{if(FAR){if(fP&&fP.gh)fP.gh.remove();fP=null;holdClear(false);gen++;stopVoice();stopSnd();newFar()}};
 // galleri
