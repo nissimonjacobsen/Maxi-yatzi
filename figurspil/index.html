@@ -931,8 +931,8 @@ function regionsOf(id){if(REG[id])return REG[id];
     if(x.F.dark)continue;                                                    // sort detalje (øje, næsebor, plet)
     // lyst felt med en mørk ting midt i (øjets hvide) eller et lille glimt oven på noget mørkt: behold
     const c=x.bb&&[x.bb.x+x.bb.width/2,x.bb.y+x.bb.height/2];
-    if(x.F.l>.9&&x.area<60){continue}
-    if(x.F.l>.85&&info.some(y=>y.i>x.i&&!y.part&&y.F&&y.F.dark&&y.bb&&y.area<x.area&&(()=>{const m=y.el.getCTM(),mx=x.el.getCTM();if(!m||!mx)return false;
+    if(x.F.l>.97&&x.area<60){continue}
+    if(x.F.l>.97&&info.some(y=>y.i>x.i&&!y.part&&y.F&&y.F.dark&&y.bb&&y.area<x.area&&(()=>{const m=y.el.getCTM(),mx=x.el.getCTM();if(!m||!mx)return false;
         const q=new DOMPoint(y.bb.x+y.bb.width/2,y.bb.y+y.bb.height/2).matrixTransform(m).matrixTransform(mx.inverse());return x.el.isPointInFill?x.el.isPointInFill(q):false})()))continue;
     if(x.S&&!x.S.dark)ink.push(x.i);
     const t=c&&inside(x,c[0],c[1]);let R=null;
