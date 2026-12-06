@@ -360,7 +360,7 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => SIG[i.id] || (i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`);
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Find to ens!',
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Find to ens!', 'Jul',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
@@ -723,9 +723,9 @@ test('Farvelæg: et strøg bliver i den flade, det startede i, og en ring i farv
   if (sizes[regs.indexOf(other)] > 20) expect((await farFills(page))[other]).toBe('#fff');
 });
 
-test('Farvelæg: tegningerne er rene malebogstegninger – kun sort og hvidt, før man farver', async ({ page }) => {
+for (const fc of ['alle', 'jul']) test(`Farvelæg (${fc}): tegningerne er rene malebogstegninger – kun sort og hvidt, før man farver`, async ({ page }) => {
   await H.open(page);
-  await startFar(page, 'alle');
+  await startFar(page, fc);
   const bad = new Set(), seen = new Set();
   for (let k = 0; k < 40; k++) {
     const r = await page.evaluate(() => {
@@ -744,7 +744,7 @@ test('Farvelæg: tegningerne er rene malebogstegninger – kun sort og hvidt, f�
     const nb = await page.locator('#fnext').boundingBox(), c = await H.cdp(page);
     await H.touchTap(c, { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 }); await H.sleep(60);
   }
-  expect(seen.size).toBeGreaterThan(15);
+  expect(seen.size).toBeGreaterThan(fc === 'jul' ? 5 : 15);
   expect([...bad]).toEqual([]);
 });
 
@@ -775,9 +775,11 @@ test('Huskespil: man vender to kort ad gangen, et par bliver liggende, og alle p
   for (const [a, b] of pairs) {
     await memTap(page, a); await H.sleep(200);
     expect((await memState(page))[a].up).toBe(true);
+    const n0 = (await H.log(page)).length;
     await memTap(page, b);
     await expect.poll(async () => (await memState(page))[b].done, { timeout: 8000 }).toBe(true);
-    await expect.poll(async () => (await H.log(page)).some(e => e.k === 'say' && /^Det er|siger/.test(e.text)), { timeout: 6000 }).toBe(true);
+    // stemmen siger, hvad det er ("Koen siger muh!", "Hesten vrinsker!" …)
+    await expect.poll(async () => (await H.log(page)).slice(n0).some(e => e.k === 'say' && /!$/.test(e.text)), { timeout: 6000 }).toBe(true);
     await H.sleep(2500);                                       // stemmen siger, hvad det er
   }
   await expect.poll(() => H.stars(page), { timeout: 15000 }).toBe(1);
@@ -850,3 +852,21 @@ for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { wid
     });
   });
 }
+
+// ---------- Jul ----------
+test('Jul: kun julefigurer i Jul, og "Det hele" har ingen julefigurer', async ({ page }) => {
+  await H.open(page);
+  const jul = await page.evaluate(() => ITEMS.filter(i => i.cat === 'jul').map(i => i.id));
+  expect(jul.length).toBe(7);
+  await startLyt(page, 'jul');
+  const t = await H.waitTarget(page);
+  expect(jul).toContain(t);
+  expect((await H.cardIds(page)).every(id => jul.includes(id))).toBe(true);
+  // julemanden og drillenissen "siger" noget; de andre "lyder"
+  const q = (await H.log(page)).filter(e => e.k === 'say').map(e => e.text);
+  expect(q).toContain(['julemand', 'drillenisse'].includes(t) ? 'Hvem siger sådan?' : 'Hvad lyder sådan?');
+  for (let k = 0; k < 4; k++) {
+    await page.goto('/figurspil/'); await startLyt(page, 'alle'); await H.waitTarget(page);
+    expect((await H.cardIds(page)).some(id => jul.includes(id))).toBe(false);
+  }
+});

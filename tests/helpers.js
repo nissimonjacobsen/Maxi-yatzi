@@ -142,6 +142,6 @@ const VIEWPORTS = {
   'ipad stående': { width: 820, height: 1180 },
   'ipad liggende': { width: 1180, height: 820 },
 };
-const CATS = { gaard: 'Dyr på gården', vild: 'Vilde dyr', trafik: 'Biler, tog og fly', musik: 'Musik', alle: 'Det hele' };
+const CATS = { gaard: 'Dyr på gården', vild: 'Vilde dyr', trafik: 'Biler, tog og fly', musik: 'Musik', jul: 'Jul', alle: 'Det hele' };
 
 module.exports = { INIT, identify, sleep, log, mark, since, open, setOpt, waitTarget, cardIds, stars, cdp, touchDrag, touchTap, touchArc, pieces, VIEWPORTS, CATS };
