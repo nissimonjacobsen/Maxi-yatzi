@@ -360,7 +360,7 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => SIG[i.id] || (i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`);
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Find to ens!', 'Jul',
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Kan du finde to ens?', 'Jul',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
