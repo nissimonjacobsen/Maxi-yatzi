@@ -600,3 +600,25 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
     });
   });
 }
+
+test('Farvelæg: en farve kan trækkes direkte over på en flade', async ({ page }) => {
+  await H.open(page);
+  await startFar(page, 'gaard');
+  const c = await H.cdp(page), [r0, r1] = await farRegions(page);
+  const sw = await page.locator('#ftools [aria-label="Grøn"]').boundingBox();
+  await H.touchDrag(c, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, await farPoint(page, r0));
+  await H.sleep(200);
+  expect((await farFills(page))[r0]).toBe('#5cbf4a');
+  await expect(page.locator('#ftools [aria-label="Grøn"]')).toHaveClass(/on/);
+  await expect(page.locator('.fdrag')).toHaveCount(0);
+  // slippes farven uden for tegningen, sker der intet med tegningen
+  const sw2 = await page.locator('#ftools [aria-label="Lilla"]').boundingBox();
+  await H.touchDrag(c, { x: sw2.x + sw2.width / 2, y: sw2.y + sw2.height / 2 }, { x: 5, y: 120 });
+  await H.sleep(200);
+  expect((await farFills(page))[r1]).toBe('#fff');
+  await expect(page.locator('.fdrag')).toHaveCount(0);
+  // et almindeligt tryk på en farve og så på figuren virker stadig
+  await farTapSwatch(page, 'Gul');
+  await H.touchTap(c, await farPoint(page, r1)); await H.sleep(150);
+  expect((await farFills(page))[r1]).toBe('#ffd93b');
+});

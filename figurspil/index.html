@@ -117,6 +117,9 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .sw.on{transform:scale(1.12);box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink)}
 .sw:active{transform:translateY(3px)}
 .fwrap.port{flex-direction:column}
+#ftools{touch-action:none}
+.fdrag{position:fixed;left:-36px;top:-36px;width:72px;height:72px;border-radius:50%;border:4px solid var(--ink);pointer-events:none;z-index:50;box-shadow:0 10px 14px rgba(0,0,0,.3);display:grid;place-items:center}
+.fdrag svg{width:60%;height:60%}
 .fwrap.port .fstage{align-items:start}
 .galgrid{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;padding:6px 16px 24px;align-content:start}
 .gthumb{background:#fff;border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);aspect-ratio:1;padding:6%;cursor:pointer}
@@ -933,17 +936,27 @@ function farLayout(){if(!FAR)return;const w=$('fwrap'),W=w.clientWidth-24,H=w.cl
   // plads til den grønne pil ved siden af/under tegningen, hvis det ikke gør tegningen meget mindre
   const Sr=port?Math.min(W,H-th-10-78):Math.min(W-tw-10-78,H),S=Math.max(120,Math.floor(Math.max(Sr,S0*.88)-12)),pp=$('fpaper');
   pp.style.width=S+'px';pp.style.height=S+'px'}
-$('ftools').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b||!FAR)return;
-  if(b.id==='fundo'){const h=FAR.hist.pop();if(!h){sfx('boing');return}FAR.c[h.r]=h.prev;farPaint($('fpaper').firstElementChild,FAR.it.id,FAR.c);sfx('pop');farStore();return}
-  FAR.sel=+b.dataset.c;drawTools();sfx('pop');say(FAR.sel<0?'Viskelæder':PAL[FAR.sel][1])});
+$('ftools').addEventListener('click',e=>{const b=e.target.closest('#fundo');if(!b||!FAR)return;
+  const h=FAR.hist.pop();if(!h){sfx('boing');return}FAR.c[h.r]=h.prev;farPaint($('fpaper').firstElementChild,FAR.it.id,FAR.c);sfx('pop');farStore()});
+// farven vælges, så snart fingeren rører den
+function farSelect(c){if(FAR.sel!==c){FAR.sel=c;document.querySelectorAll('#ftools .sw[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===c))}sfx('pop');say(c<0?'Viskelæder':PAL[c][1])}
+// en farve kan også trækkes direkte over på en flade (det prøver mange børn af sig selv)
+let fDrag=null;
+$('ftools').addEventListener('pointerdown',e=>{const b=e.target.closest('.sw[data-c]');if(!b||!FAR||fDrag)return;e.preventDefault();const c=+b.dataset.c;farSelect(c);fDrag={id:e.pointerId,x0:e.clientX,y0:e.clientY,c,el:null}});
+document.addEventListener('pointermove',e=>{if(!fDrag||e.pointerId!==fDrag.id)return;
+  if(!fDrag.el){if(Math.hypot(e.clientX-fDrag.x0,e.clientY-fDrag.y0)<12)return;const d=document.createElement('div');d.className='fdrag';d.style.background=fDrag.c<0?'#fff':PAL[fDrag.c][0];if(fDrag.c<0)d.innerHTML=ERASE;document.body.appendChild(d);fDrag.el=d}
+  fDrag.el.style.transform=`translate(${e.clientX}px,${e.clientY}px)`});
+function fDrop(e){if(!fDrag||e.pointerId!==fDrag.id)return;const d=fDrag;fDrag=null;if(!d.el)return;d.el.remove();
+  if(e.type!=='pointerup'||!FAR||$('farS').classList.contains('hide'))return;const r=farHit(e.clientX,e.clientY);if(r>=0)farApply(r,e.clientX,e.clientY)}
+document.addEventListener('pointerup',fDrop);document.addEventListener('pointercancel',fDrop);
 // fladen under fingeren; rammer man en detalje (et øje) eller lige ved siden af, tages fladen ved siden af
 function farHit(x,y){const P=$('fpaper'),pick=(x,y)=>{for(const el of document.elementsFromPoint(x,y)){const r=el.closest&&el.closest('[data-r]');if(r&&P.contains(r))return +r.dataset.r;if(el===P)break}return -1};
   let r=pick(x,y);if(r>=0)return r;
   for(const d of[10,20,30])for(let a=0;a<8;a++){r=pick(x+Math.cos(a*Math.PI/4)*d,y+Math.sin(a*Math.PI/4)*d);if(r>=0)return r}return -1}
-$('fpaper').addEventListener('pointerdown',e=>{if(!FAR)return;e.preventDefault();const r=farHit(e.clientX,e.clientY);if(r<0)return;
-  const col=FAR.sel<0?null:PAL[FAR.sel][0],sv=$('fpaper').firstElementChild;
+$('fpaper').addEventListener('pointerdown',e=>{if(!FAR)return;e.preventDefault();const r=farHit(e.clientX,e.clientY);if(r>=0)farApply(r,e.clientX,e.clientY)});
+function farApply(r,X,Y){const col=FAR.sel<0?null:PAL[FAR.sel][0],sv=$('fpaper').firstElementChild;
   // lille farve-plop, hvor fingeren rørte
-  const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());
+  const pt=sv.createSVGPoint();pt.x=X;pt.y=Y;const q=pt.matrixTransform(sv.getScreenCTM().inverse());
   $('frip').insertAdjacentHTML('beforeend',`<circle class="ripple" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="34" fill="${col||'#fff'}" stroke="#2a2a2a" stroke-opacity=".2"/>`);
   const rp=$('frip').lastElementChild;setTimeout(()=>rp.remove(),500);
   if(FAR.c[r]===col){sfx('pop');return}
@@ -951,7 +964,7 @@ $('fpaper').addEventListener('pointerdown',e=>{if(!FAR)return;e.preventDefault()
   if(FAR.done){farStore();return}
   // alt er farvet: figuren siger sin lyd, stemmen roser, der gives en stjerne, og tegningen kommer i galleriet
   if(FAR.c.every(x=>x)){FAR.done=true;farStore();const g=gen,it=FAR.it;
-    setTimeout(()=>{if(g!==gen)return;sound(it);setTimeout(()=>{if(g===gen)say('Sikke flotte farver!',()=>{if(g===gen)addStar(()=>{if(g===gen)$('fnext').classList.add('pulse')})})},sndLen(it)*1000+100)},300)}});
+    setTimeout(()=>{if(g!==gen)return;sound(it);setTimeout(()=>{if(g===gen)say('Sikke flotte farver!',()=>{if(g===gen)addStar(()=>{if(g===gen)$('fnext').classList.add('pulse')})})},sndLen(it)*1000+100)},300)}}
 $('fnext').onclick=()=>{if(FAR){gen++;stopVoice();stopSnd();newFar()}};
 // galleri
 let gbigAt=0;
