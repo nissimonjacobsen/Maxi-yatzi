@@ -359,7 +359,7 @@ test('alle figurer har tegning, lyd og navn, og hver kategori har mindst 14', as
 test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydfil', async ({ page }) => {
   await H.open(page);
   const r = await page.evaluate(async () => {
-    const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`;
+    const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => SIG[i.id] || (i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`);
     const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Find to ens!',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
