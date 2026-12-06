@@ -360,7 +360,7 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`;
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!',
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Find to ens!',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
@@ -430,17 +430,17 @@ test('Saml billedet: en brik tæt på sin plads klikker på plads, en langt væk
 
 test('Saml billedet: forældremenuen kan låse antallet af brikker', async ({ page }) => {
   await H.open(page);
-  await H.setOpt(page, 'sn', '6');
+  await H.setOpt(page, 'sn', '3');
   await startSam(page, 'trafik');
-  expect((await samPieces(page)).length).toBe(6);
+  expect((await samPieces(page)).length).toBe(3);
 });
 
 for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
   test.describe(name, () => {
     test.use({ viewport: vp });
-    test('Saml billedet med 8 brikker: alle brikker ligger synligt på skærmen og dækker ikke for hinanden', async ({ page }) => {
+    test('Saml billedet med 4 brikker: alle brikker ligger synligt på skærmen og dækker ikke for hinanden', async ({ page }) => {
       await H.open(page);
-      await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ sn: 8 })));
+      await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ sn: 8 })));   // gammel indstilling fra før grænsen: giver stadig kun 4
       await page.reload();
       await startSam(page, 'musik');
       const r = await page.evaluate(() => {
@@ -451,7 +451,7 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
           ov = Math.max(ov, Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t)) / (a.w * a.h)); }
         return { n: pcs.length, ov, ude: pcs.filter(a => a.l < s.left - 1 || a.r > s.right + 1 || a.t < s.top - 1 || a.b > s.bottom + 1).length, min: Math.min(...pcs.map(a => a.w)) };
       });
-      expect(r.n).toBe(8);
+      expect(r.n).toBe(4);
       expect(r.ude).toBe(0);
       expect(r.ov).toBeLessThan(.1);
       expect(r.min).toBeGreaterThan(50);
@@ -462,13 +462,13 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
 for (const [w, h] of [[320, 480], [360, 560], [375, 553], [412, 780], [640, 300], [1024, 700]]) {
   test.describe(`forside ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
-    test('forside: alle fire spil-knapper kan ses hele på skærmen', async ({ page }) => {
+    test('forside: alle fem spil-knapper kan ses hele på skærmen', async ({ page }) => {
       await page.goto('/figurspil/');
       const r = await page.evaluate(() => [...document.querySelectorAll('#home .big')].map(e => {
         const b = e.getBoundingClientRect(), q = e.querySelector('.pic').getBoundingClientRect();
         return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, pw: q.width, ph: q.height };
       }));
-      expect(r.length).toBe(4);
+      expect(r.length).toBe(5);
       for (const x of r) {
         expect(x.top).toBeGreaterThanOrEqual(0);
         expect(x.bottom).toBeLessThanOrEqual(h);
@@ -747,3 +747,106 @@ test('Farvelæg: tegningerne er rene malebogstegninger – kun sort og hvidt, f�
   expect(seen.size).toBeGreaterThan(15);
   expect([...bad]).toEqual([]);
 });
+
+// ---------- Huskespil ----------
+async function startMem(page, cat) {
+  await page.getByRole('button', { name: 'Huskespil' }).tap();
+  await page.getByRole('button', { name: H.CATS[cat] }).tap();
+  await expect(page.locator('#mem .mc').first()).toBeAttached();
+  await H.sleep(300);
+}
+// kortenes forsider (for at finde par) og hvilke der vender op / er fundet
+const memState = page => page.evaluate(() => [...document.querySelectorAll('#mem .mc')].map(e => ({
+  f: e.querySelector('.fr').innerHTML, up: e.classList.contains('up'), done: e.classList.contains('done') })));
+async function memTap(page, i) {
+  const b = await page.locator('#mem .mc').nth(i).boundingBox(), c = await H.cdp(page);
+  await H.touchTap(c, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+}
+const memPairsOf = st => { const m = {}; st.forEach((c, i) => (m[c.f] = m[c.f] || []).push(i)); return Object.values(m); };
+
+test('Huskespil: man vender to kort ad gangen, et par bliver liggende, og alle par giver en stjerne og flere kort', async ({ page }) => {
+  const errors = await H.open(page);
+  await startMem(page, 'gaard');
+  let st = await memState(page);
+  expect(st.length).toBe(4);                                   // første runde: 2 par
+  expect(st.every(c => !c.up)).toBe(true);
+  const pairs = memPairsOf(st);
+  expect(pairs.every(p => p.length === 2)).toBe(true);
+  for (const [a, b] of pairs) {
+    await memTap(page, a); await H.sleep(200);
+    expect((await memState(page))[a].up).toBe(true);
+    await memTap(page, b);
+    await expect.poll(async () => (await memState(page))[b].done, { timeout: 8000 }).toBe(true);
+    await expect.poll(async () => (await H.log(page)).some(e => e.k === 'say' && /^Det er|siger/.test(e.text)), { timeout: 6000 }).toBe(true);
+    await H.sleep(2500);                                       // stemmen siger, hvad det er
+  }
+  await expect.poll(() => H.stars(page), { timeout: 15000 }).toBe(1);
+  await expect.poll(async () => (await memState(page)).length, { timeout: 8000 }).toBe(6);   // næste runde: 3 par
+  expect((await memState(page)).every(c => !c.up && !c.done)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('Huskespil: to forskellige kort vender om igen – af sig selv eller straks, når man trykker på et nyt', async ({ page }) => {
+  await H.open(page);
+  await startMem(page, 'vild');
+  const pairs = memPairsOf(await memState(page));
+  const [a] = pairs[0], [b, b2] = pairs[1];
+  await memTap(page, a); await H.sleep(150); await memTap(page, b); await H.sleep(300);
+  let st = await memState(page);
+  expect(st[a].up && st[b].up).toBe(true);
+  expect(st[a].done || st[b].done).toBe(false);
+  await H.sleep(2800);                                         // de lægger sig ned igen af sig selv
+  st = await memState(page);
+  expect(st[a].up || st[b].up).toBe(false);
+  // igen, men nu trykkes der straks på et tredje kort
+  await memTap(page, a); await H.sleep(150); await memTap(page, b); await H.sleep(300);
+  await memTap(page, b2); await H.sleep(200);
+  st = await memState(page);
+  expect(st[a].up).toBe(false);
+  expect(st[b].up).toBe(false);
+  expect(st[b2].up).toBe(true);
+  // man kan ikke vende et kort, der allerede vender op, "ned" igen ved at trykke på det
+  await memTap(page, b2); await H.sleep(200);
+  expect((await memState(page))[b2].up).toBe(true);
+});
+
+test('Huskespil: forældremenuen vælger antal par, og kortene ligger ikke i samme rækkefølge hver gang', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'mp', '6');
+  await startMem(page, 'alle');
+  const a = (await memState(page)).map(c => c.f);
+  expect(a.length).toBe(12);
+  expect(memPairsOf(await memState(page)).every(p => p.length === 2)).toBe(true);
+  // i "Det hele" er figurerne helst fra forskellige kategorier
+  await page.locator('[data-back]:visible').first().tap();
+  await page.getByRole('button', { name: H.CATS.alle }).tap(); await H.sleep(300);
+  const b = (await memState(page)).map(c => c.f);
+  expect(b.length).toBe(12);
+  expect(b.join()).not.toBe(a.join());
+});
+
+for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { width: 320, height: 480 }, 'meget lav': { width: 640, height: 300 } })) {
+  test.describe(`Huskespil ${name}`, () => {
+    test.use({ viewport: vp });
+    test('Huskespil med 6 par: alle kort ligger synligt på skærmen, tilfældigt spredt og uden at dække for hinanden', async ({ page }) => {
+      const errors = await H.open(page);
+      await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ mp: 6 })));
+      await page.reload();
+      await startMem(page, 'alle');
+      const r = await page.evaluate(() => {
+        const cs = [...document.querySelectorAll('#mem .mc')].map(e => { const a = e.getBoundingClientRect(), k = a.width * .12;
+          return { l: a.left + k, r: a.right - k, t: a.top + k, b: a.bottom - k, w: a.width - 2 * k, h: a.height - 2 * k, rot: e.style.transform }; });
+        let ov = 0; for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) { const a = cs[i], c = cs[j];
+          ov = Math.max(ov, Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t)) / (a.w * a.h)); }
+        return { n: cs.length, ov, ude: cs.filter(a => a.l < 0 || a.t < 0 || a.r > innerWidth || a.b > innerHeight).length,
+          min: Math.min(...cs.map(a => a.w)), skaev: new Set(cs.map(a => /rotate\(([-\d.]+)/.exec(a.rot)[1])).size };
+      });
+      expect(r.n).toBe(12);
+      expect(r.ude).toBe(0);
+      expect(r.ov).toBeLessThan(.05);
+      expect(r.min).toBeGreaterThan(45);
+      expect(r.skaev).toBeGreaterThan(6);
+      expect(errors).toEqual([]);
+    });
+  });
+}
