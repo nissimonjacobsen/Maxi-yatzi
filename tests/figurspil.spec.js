@@ -458,3 +458,25 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
     });
   });
 }
+
+for (const [w, h] of [[320, 480], [360, 560], [375, 553], [412, 780], [640, 300], [1024, 700]]) {
+  test.describe(`forside ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h } });
+    test('forside: alle tre spil-knapper kan ses hele på skærmen', async ({ page }) => {
+      await page.goto('/figurspil/');
+      const r = await page.evaluate(() => [...document.querySelectorAll('#home .big')].map(e => {
+        const b = e.getBoundingClientRect(), q = e.querySelector('.pic').getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, pw: q.width, ph: q.height };
+      }));
+      expect(r.length).toBe(3);
+      for (const x of r) {
+        expect(x.top).toBeGreaterThanOrEqual(0);
+        expect(x.bottom).toBeLessThanOrEqual(h);
+        expect(x.left).toBeGreaterThanOrEqual(0);
+        expect(x.right).toBeLessThanOrEqual(w);
+        expect(x.pw).toBeGreaterThan(50);
+        expect(Math.abs(x.pw - x.ph)).toBeLessThan(2);
+      }
+    });
+  });
+}
