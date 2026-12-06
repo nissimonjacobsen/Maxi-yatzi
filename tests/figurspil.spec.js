@@ -430,17 +430,17 @@ test('Saml billedet: en brik tæt på sin plads klikker på plads, en langt væk
 
 test('Saml billedet: forældremenuen kan låse antallet af brikker', async ({ page }) => {
   await H.open(page);
-  await H.setOpt(page, 'sn', '6');
+  await H.setOpt(page, 'sn', '3');
   await startSam(page, 'trafik');
-  expect((await samPieces(page)).length).toBe(6);
+  expect((await samPieces(page)).length).toBe(3);
 });
 
 for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
   test.describe(name, () => {
     test.use({ viewport: vp });
-    test('Saml billedet med 8 brikker: alle brikker ligger synligt på skærmen og dækker ikke for hinanden', async ({ page }) => {
+    test('Saml billedet med 4 brikker: alle brikker ligger synligt på skærmen og dækker ikke for hinanden', async ({ page }) => {
       await H.open(page);
-      await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ sn: 8 })));
+      await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ sn: 8 })));   // gammel indstilling fra før grænsen: giver stadig kun 4
       await page.reload();
       await startSam(page, 'musik');
       const r = await page.evaluate(() => {
@@ -451,7 +451,7 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
           ov = Math.max(ov, Math.max(0, Math.min(a.r, c.r) - Math.max(a.l, c.l)) * Math.max(0, Math.min(a.b, c.b) - Math.max(a.t, c.t)) / (a.w * a.h)); }
         return { n: pcs.length, ov, ude: pcs.filter(a => a.l < s.left - 1 || a.r > s.right + 1 || a.t < s.top - 1 || a.b > s.bottom + 1).length, min: Math.min(...pcs.map(a => a.w)) };
       });
-      expect(r.n).toBe(8);
+      expect(r.n).toBe(4);
       expect(r.ude).toBe(0);
       expect(r.ov).toBeLessThan(.1);
       expect(r.min).toBeGreaterThan(50);
