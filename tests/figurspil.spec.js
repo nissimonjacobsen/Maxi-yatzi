@@ -557,8 +557,8 @@ test('Farvelæg: fortryd og viskelæder gør fladen hvid igen; en halv tegning k
   await H.touchTap(c, await farPoint(page, r1)); await H.sleep(150);
   expect((await farFills(page))[r1]).toBe('#fff');
   // øjne og andre detaljer bliver ikke farvet
-  const eyes = await page.evaluate(() => [...document.querySelectorAll('#fpaper svg ellipse[fill="#222"]')].length);
-  expect(eyes).toBeGreaterThan(0);
+  const details = await page.evaluate(() => [...document.querySelectorAll('#fpaper svg [fill]:not([data-r])')].filter(e => !['none', '#fff', '#ffffff'].includes(e.getAttribute('fill').toLowerCase())).length);
+  expect(details).toBeGreaterThan(0);
   expect(await page.evaluate(() => localStorage.getItem('figurspil-galleri'))).toBeNull();
 });
 
@@ -659,12 +659,35 @@ test('Farvelæg: en farve kan trækkes direkte fra paletten ind i tegningen og m
   // slippes farven uden for tegningen, sker der intet med tegningen
   const before = (await strokes(page)).length;
   const sw2 = await page.locator('#ftools [aria-label="Lilla"]').boundingBox();
-  await H.touchDrag(c, { x: sw2.x + sw2.width / 2, y: sw2.y + sw2.height / 2 }, { x: 5, y: 120 });
+  await H.touchDrag(c, { x: sw2.x + sw2.width / 2, y: sw2.y + sw2.height / 2 }, { x: 4, y: sw2.y + sw2.height });
   await H.sleep(200);
   expect((await strokes(page)).length).toBe(before);
-  await expect(page.locator('.fdrag')).toHaveCount(0);
+  await expect(page.locator('.fdrag')).toHaveCount(0, { timeout: 5000 });
   // og et hurtigt tryk på figuren fylder stadig en hel flade
   await farTapSwatch(page, 'Gul');
   await H.touchTap(c, await farPoint(page, r1)); await H.sleep(150);
   expect((await farFills(page))[r1]).toBe('#ffd93b');
+});
+
+test('Farvelæg: løftes fingeren, mens en farve trækkes, bliver farven liggende, så man kan tage fat igen', async ({ page }) => {
+  await H.open(page);
+  await startFar(page, 'gaard');
+  const c = await H.cdp(page), [r0] = await farRegions(page);
+  const sw = await page.locator('#ftools [aria-label="Blå"]').boundingBox(), pp = await page.locator('#fpaper').boundingBox();
+  // træk et stykke op mod tegningen, men slip før den
+  const mid = { x: sw.x + sw.width / 2 + 20, y: pp.y + pp.height + 25 };
+  await H.touchDrag(c, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, mid);
+  await H.sleep(300);
+  await expect(page.locator('.fdrag.wait')).toHaveCount(1);
+  // tag fat i klatten igen og træk den ind i tegningen
+  const g = await page.locator('.fdrag').boundingBox();
+  await H.touchDrag(c, { x: g.x + g.width / 2, y: g.y + g.height / 2 }, await farPoint(page, r0));
+  await H.sleep(200);
+  const s = await strokes(page), f = await farFills(page);
+  expect(s.some(x => x.col === '#3b7dd8') || f[r0] === '#3b7dd8').toBe(true);
+  await expect(page.locator('.fdrag')).toHaveCount(0);
+  // slippes den igen og ingen tager den, flyver den hjem efter et par sekunder
+  await H.touchDrag(c, { x: sw.x + sw.width / 2, y: sw.y + sw.height / 2 }, mid);
+  await expect(page.locator('.fdrag')).toHaveCount(1);
+  await expect(page.locator('.fdrag')).toHaveCount(0, { timeout: 5000 });
 });

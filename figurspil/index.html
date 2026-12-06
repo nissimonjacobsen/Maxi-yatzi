@@ -117,9 +117,12 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .sw.on{transform:scale(1.12);box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink)}
 .sw:active{transform:translateY(3px)}
 .fwrap.port{flex-direction:column}
-#ftools{touch-action:none}
+#farS,#farS *{touch-action:none}  /* intet her kan scrolles: browseren må aldrig afbryde et strøg eller et træk */
 .fdrag{position:fixed;left:-36px;top:-36px;width:72px;height:72px;border-radius:50%;border:4px solid var(--ink);pointer-events:none;z-index:50;box-shadow:0 10px 14px rgba(0,0,0,.3);display:grid;place-items:center}
 .fdrag svg{width:60%;height:60%}
+.fdrag.wait{animation:fwait .8s ease-in-out infinite alternate}
+@keyframes fwait{to{box-shadow:0 0 0 10px rgba(255,255,255,.7),0 10px 14px rgba(0,0,0,.3)}}
+.fdrag.home{transition:transform .35s ease-in,opacity .35s;opacity:0}
 .fwrap.port .fstage{align-items:start}
 .galgrid{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;padding:6px 16px 24px;align-content:start}
 .gthumb{background:#fff;border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);aspect-ratio:1;padding:6%;cursor:pointer}
@@ -697,7 +700,7 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const praise=it=>it.ord?`${cap(it.be)} siger ${it.ord}!`:`Det er ${it.ub}!`;
 
 /* ---------- skærme ---------- */
-function show(id){gen++;tapTok++;hush();const pt=$('party');pt.classList.add('hide');pt.innerHTML='';for(const s of['home','cats','lyt','puzS','samS','farS','galS'])$(s).classList.toggle('hide',s!==id);$('gbig').classList.add('hide');stopVoice();if(id==='cats')catLayout()}
+function show(id){gen++;tapTok++;hush();if(typeof holdClear==='function')holdClear(false);const pt=$('party');pt.classList.add('hide');pt.innerHTML='';for(const s of['home','cats','lyt','puzS','samS','farS','galS'])$(s).classList.toggle('hide',s!==id);$('gbig').classList.add('hide');stopVoice();if(id==='cats')catLayout()}
 // kategorierne skal altid kunne ses uden at scrolle (også liggende telefon)
 function catLayout(){const g=$('cgrid'),sec=$('cats'),n=g.children.length,W=g.clientWidth-32,H=sec.clientHeight-sec.querySelector('.bar').offsetHeight-28-8;if(!n||W<=0||H<=0)return;let best=[0,1];for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cs=Math.min((W-(c-1)*16)/c,(H-(r-1)*16)/r);if(cs>best[0])best=[cs,c]}g.style.setProperty('--cs',Math.floor(Math.min(best[0],320))+'px');g.style.setProperty('--cols',best[1])}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(b){busy=false;show(b.dataset.back)}});
@@ -1009,14 +1012,27 @@ $('ftools').addEventListener('pointerdown',e=>{const b=e.target.closest('.sw[dat
 document.addEventListener('pointermove',e=>{if(!fP||e.pointerId!==fP.id||!FAR)return;
   if(!fP.moved){if(Math.hypot(e.clientX-fP.x0,e.clientY-fP.y0)<10)return;fP.moved=true}
   if(inPaper(e.clientX,e.clientY)){if(fP.gh){fP.gh.remove();fP.gh=null}paintAt(e.clientX,e.clientY)}else{fP.s=null;if(fP.pal)ghost(e.clientX,e.clientY)}});
-function farUp(e){if(!fP||e.pointerId!==fP.id)return;const p=fP;fP=null;if(p.gh)p.gh.remove();if(!FAR||e.type!=='pointerup'||p.pal||p.moved)return;
+// Små fingre slipper ofte skærmen et øjeblik. Løftes fingeren, mens en farve trækkes (uden for tegningen),
+// bliver farveklatten liggende et par sekunder, så man kan tage fat i den igen. Ellers flyver den hjem.
+let fHold=null;
+function holdClear(home){if(!fHold)return;const h=fHold;fHold=null;clearTimeout(h.t);if(!h.gh.isConnected)return;
+  if(home){const b=document.querySelector(`#ftools .sw[data-c="${h.c}"]`),r=b&&b.getBoundingClientRect();h.gh.classList.remove('wait');h.gh.classList.add('home');
+    if(r)h.gh.style.transform=`translate(${r.left+r.width/2}px,${r.top+r.height/2}px) scale(.5)`;setTimeout(()=>h.gh.remove(),400)}else h.gh.remove()}
+document.addEventListener('pointerdown',e=>{if(!fHold)return;const h=fHold;if(e.target.closest&&e.target.closest('#ftools .sw')){holdClear(true);return}
+  if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<80&&FAR&&!fP){e.preventDefault();e.stopPropagation();clearTimeout(h.t);fHold=null;h.gh.classList.remove('wait');
+    fP={id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:true,pal:true,s:null,gh:h.gh};h.gh.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;return}
+  holdClear(true)},true);
+function farUp(e){if(!fP||e.pointerId!==fP.id)return;const p=fP;fP=null;
+  if(p.gh){if(p.pal&&FAR&&!$('farS').classList.contains('hide')){holdClear(false);const m=/translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(p.gh.style.transform);
+      fHold={gh:p.gh,c:FAR.sel,x:m?+m[1]:e.clientX,y:m?+m[2]:e.clientY,t:setTimeout(()=>holdClear(true),2500)};p.gh.classList.add('wait')}else p.gh.remove()}
+  if(!FAR||e.type!=='pointerup'||p.pal||p.moved)return;
   // et tryk: fjern prikken og fyld hele fladen
   if(p.r<0)return;if(p.s){p.s.el.remove();FAR.hist=FAR.hist.filter(h=>h.el!==p.s.el);recover(p.r)}
   const sv=$('fpaper').firstElementChild,q=new DOMPoint(p.x0,p.y0).matrixTransform(sv.getScreenCTM().inverse());
   $('frip').insertAdjacentHTML('beforeend',`<circle class="ripple" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="34" fill="${farColor()}" stroke="#2a2a2a" stroke-opacity=".2"/>`);
   const rp=$('frip').lastElementChild;setTimeout(()=>rp.remove(),500);farFill(p.r,farColor())}
 document.addEventListener('pointerup',farUp);document.addEventListener('pointercancel',farUp);
-$('fnext').onclick=()=>{if(FAR){if(fP&&fP.gh)fP.gh.remove();fP=null;gen++;stopVoice();stopSnd();newFar()}};
+$('fnext').onclick=()=>{if(FAR){if(fP&&fP.gh)fP.gh.remove();fP=null;holdClear(false);gen++;stopVoice();stopSnd();newFar()}};
 // galleri
 let gbigAt=0;
 const FRAME_BIG='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#fff" stroke="#2a2a2a" stroke-width="1.5"/><rect x="6" y="7" width="12" height="10" fill="#eee" stroke="#2a2a2a" stroke-width="1"/></svg>';
