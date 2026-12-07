@@ -360,7 +360,7 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => SIG[i.id] || (i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`);
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Kan du finde to ens?', 'Jul',
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Turkis', 'Lyseblå', 'Grå', 'Sort', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Kan du finde to ens?', 'Jul',
       ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
@@ -495,7 +495,8 @@ const farPoint = (page, r) => page.evaluate(r => {
     for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const x = b.left + b.width * i / 10, y = b.top + b.height * j / 10, h = document.elementFromPoint(x, y);
       const q = h && h.closest('[data-r]'); if (q && +q.dataset.r === r) return { x, y }; } }
   return null }, r);
-const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r][fill]').forEach(e => { o[e.dataset.r] = e.getAttribute('fill') }); return o });
+// en flades farve (en hale/snabel er farvet på stregen)
+const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r][fill]').forEach(e => { o[e.dataset.r] = e.dataset.st ? e.style.stroke.replace(/rgb\((\d+), (\d+), (\d+)\)/, (m, a, b, c) => '#' + [a, b, c].map(x => (+x).toString(16).padStart(2, '0')).join('')).replace('#ffffff', '#fff') : e.getAttribute('fill') }); return o });
 const farRegions = async page => Object.keys(await farFills(page)).map(Number);
 async function farTapSwatch(page, label) { await page.locator(`#ftools [aria-label="${label}"]`).tap(); await H.sleep(150); }
 
@@ -592,7 +593,7 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
       const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
       expect(inside(r.p)).toBe(true);
       expect(r.p.width).toBeGreaterThan(150);
-      expect(r.sw.length).toBe(10);
+      expect(r.sw.length).toBe(14);   // 12 farver + viskelæder + fortryd
       for (const b of r.sw) { expect(inside(b)).toBe(true); expect(b.width).toBeGreaterThanOrEqual(36); expect(ov(b, r.p)).toBe(0); }
       expect(inside(r.n)).toBe(true);
       for (const b of r.sw) expect(ov(b, r.n)).toBe(0);
@@ -814,23 +815,23 @@ test('Huskespil: to forskellige kort vender om igen – af sig selv eller straks
 
 test('Huskespil: forældremenuen vælger antal par, og kortene ligger ikke i samme rækkefølge hver gang', async ({ page }) => {
   await H.open(page);
-  await H.setOpt(page, 'mp', '6');
+  await H.setOpt(page, 'mp', '4');
   await startMem(page, 'alle');
   const a = (await memState(page)).map(c => c.f);
-  expect(a.length).toBe(12);
+  expect(a.length).toBe(8);
   expect(memPairsOf(await memState(page)).every(p => p.length === 2)).toBe(true);
   // i "Det hele" er figurerne helst fra forskellige kategorier
   await page.locator('[data-back]:visible').first().tap();
   await page.getByRole('button', { name: H.CATS.alle }).tap(); await H.sleep(300);
   const b = (await memState(page)).map(c => c.f);
-  expect(b.length).toBe(12);
+  expect(b.length).toBe(8);
   expect(b.join()).not.toBe(a.join());
 });
 
 for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { width: 320, height: 480 }, 'meget lav': { width: 640, height: 300 } })) {
   test.describe(`Huskespil ${name}`, () => {
     test.use({ viewport: vp });
-    test('Huskespil med 6 par: alle kort ligger synligt på skærmen, tilfældigt spredt og uden at dække for hinanden', async ({ page }) => {
+    test('Huskespil med 4 par (højst 8 kort): alle kort ligger synligt på skærmen, tilfældigt spredt og uden at dække for hinanden', async ({ page }) => {
       const errors = await H.open(page);
       await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ mp: 6 })));
       await page.reload();
@@ -843,7 +844,7 @@ for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { wid
         return { n: cs.length, ov, ude: cs.filter(a => a.l < 0 || a.t < 0 || a.r > innerWidth || a.b > innerHeight).length,
           min: Math.min(...cs.map(a => a.w)), skaev: new Set(cs.map(a => /rotate\(([-\d.]+)/.exec(a.rot)[1])).size };
       });
-      expect(r.n).toBe(12);
+      expect(r.n).toBe(8);
       expect(r.ude).toBe(0);
       expect(r.ov).toBeLessThan(.05);
       expect(r.min).toBeGreaterThan(45);
@@ -869,4 +870,56 @@ test('Jul: kun julefigurer i Jul, og "Det hele" har ingen julefigurer', async ({
     await page.goto('/figurspil/'); await startLyt(page, 'alle'); await H.waitTarget(page);
     expect((await H.cardIds(page)).some(id => jul.includes(id))).toBe(false);
   }
+});
+
+async function memSolve(page) {
+  const pairs = memPairsOf(await memState(page));
+  for (const [a, b] of pairs) {
+    await memTap(page, a); await H.sleep(150); await memTap(page, b);
+    await expect.poll(async () => (await memState(page))[b].done, { timeout: 8000 }).toBe(true);
+    await H.sleep(2600);
+  }
+  return pairs.length;
+}
+test('Huskespil: højst 8 kort – 2, 3 og 4 par; 8 kort klaret = vundet og forfra; ny kategori starter forfra', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await H.open(page);
+  await startMem(page, 'gaard');
+  const n = [];
+  for (let r = 0; r < 3; r++) {
+    n.push((await memState(page)).length);
+    await memSolve(page);
+    if (r < 2) await expect.poll(async () => (await memState(page)).length, { timeout: 15000 }).toBe(n[r] + 2);
+  }
+  expect(n).toEqual([4, 6, 8]);
+  await expect(page.locator('#party')).toBeVisible({ timeout: 15000 });          // vundet: fest
+  await expect.poll(async () => (await memState(page)).length, { timeout: 30000 }).toBe(4);   // forfra med 2 par
+  // én runde mere, så skift kategori: starter forfra med 2 par
+  await memSolve(page);
+  await expect.poll(async () => (await memState(page)).length, { timeout: 15000 }).toBe(6);
+  await page.locator('[data-back]:visible').first().tap();
+  await page.getByRole('button', { name: H.CATS.vild }).tap(); await H.sleep(300);
+  expect((await memState(page)).length).toBe(4);
+  expect(errors).toEqual([]);
+});
+
+test('Farvelæg: tykke streger (snabel, hale, arme) kan farves – et tryk farver hele delen', async ({ page }) => {
+  const errors = await H.open(page);
+  await startFar(page, 'vild');
+  const c = await H.cdp(page);
+  for (let k = 0; k < 30 && !(await page.locator('#fpaper [data-st]').count()); k++) {
+    const nb = await page.locator('#fnext').boundingBox();
+    await H.touchTap(c, { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 }); await H.sleep(120);
+  }
+  expect(await page.locator('#fpaper [data-st]').count()).toBeGreaterThan(0);
+  await farTapSwatch(page, 'Blå');
+  // et punkt midt på stregen, hvor den ligger øverst
+  const pt = await page.evaluate(() => { for (const e of document.querySelectorAll('#fpaper [data-st]')) { const L = e.getTotalLength(), m = e.getScreenCTM();
+    for (let f = .3; f <= .7; f += .05) { const q = new DOMPoint(e.getPointAtLength(L * f).x, e.getPointAtLength(L * f).y).matrixTransform(m), h = document.elementFromPoint(q.x, q.y);
+      if (h && h.closest('[data-st]') === e) return { x: q.x, y: q.y, r: e.dataset.r }; } } return null });
+  expect(pt).not.toBeNull();
+  await H.touchTap(c, pt); await H.sleep(400);
+  const col = await page.evaluate(r => getComputedStyle(document.querySelector(`#fpaper [data-st][data-r="${r}"]`)).stroke, pt.r);
+  expect(col).toBe('rgb(59, 125, 216)');
+  expect(errors).toEqual([]);
 });
