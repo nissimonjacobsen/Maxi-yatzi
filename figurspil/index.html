@@ -225,7 +225,7 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
  <div class="opt"><span>Fuld skærm (skjuler telefonens bjælker)</span><div class="seg" data-set="fs"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
  <div class="opt"><span>Brikker ligger skævt (kan drejes)</span><div class="seg" data-set="rot"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
  <div class="opt"><span>Brikker i Saml billedet</span><div class="seg" data-set="sn"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
- <div class="opt"><span>Par i Huskespil</span><div class="seg" data-set="mp"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="6">6</button></div></div>
+ <div class="opt"><span>Par i Huskespil</span><div class="seg" data-set="mp"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
  <div class="opt"><span>Farver i Farvelæg</span><div class="seg" data-set="fc"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
  <div class="opt"><span>Galleri: <span id="gcount">0</span> tegninger</span><button class="pbtn" id="gdel">Slet alle</button></div>
  <div class="opt"><span>Antal billeder / brikker</span><div class="seg" data-set="n"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
@@ -667,6 +667,7 @@ const byId=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
 const CATS=[['gaard','Dyr på gården',['ko','gris','faar','hund']],['vild','Vilde dyr',['loeve','elefant','abe','froe']],['trafik','Biler, tog og fly',['bil','tog','fly','brandbil']],['musik','Musik',['tromme','guitar','trompet','xylofon']],['jul','Jul',['julemand']],['alle','Det hele',['ko','elefant','bil','tromme']]];
 const CATBG={gaard:'w-gaard',vild:'w-vild',trafik:'w-trafik',musik:'w-musik',jul:'w-jul',alle:'w-alle'};
 let ST={voice:1,rot:0,n:0,fs:1,sn:0,fc:8,mp:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
+if(ST.mp>4)ST.mp=4;   // Huskespil har højst 8 kort (4 par)
 const save=()=>{try{localStorage.setItem('figurspil',JSON.stringify(ST))}catch(e){}};
 let mode='lyt',cat='gaard',busy=false,stars=0,wins=0;
 // gen tælles op ved hvert skærmskift: gamle callbacks (tale, timere) gør intet bagefter
@@ -757,7 +758,7 @@ $('homeLyt').innerHTML=svg('ko');$('homePuz').innerHTML=`<div>${svg('elefant','s
 function fullscreen(){try{const d=document.documentElement;if(ST.fs&&!document.fullscreenElement&&document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{fullscreen();mode=b.dataset.mode;show('cats');say({lyt:'Hvem siger?',sam:'Saml billedet',far:'Farvelæg',mem:'Huskespil'}[mode]||'Puslespil')});
 $('cgrid').innerHTML=CATS.map(([k,n,ic])=>`<button class="cat ${CATBG[k]}" data-cat="${k}" aria-label="${n}">${k==='alle'?`<div class="four">${ic.map(i=>`<div>${svg(i)}</div>`).join('')}</div>`:`<div class="one">${svg(ic[0])}</div>`}</button>`).join('');
-$('cgrid').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;stars=0;wins=0;PZ=null;const n=CATS.find(c=>c[0]===cat)[1];
+$('cgrid').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;stars=0;wins=0;PZ=null;memN=0;const n=CATS.find(c=>c[0]===cat)[1];
   const w=CATBG[cat];for(const s of['lyt','puzS','samS','memS','farS'])$(s).className='screen hide '+w;
   if(mode==='lyt'){show('lyt');drawStars();const g=gen;say(n,()=>{if(g===gen)lytRound()})}else if(mode==='sam'){SAM=null;show('samS');drawStars();say(n);newSam()}else if(mode==='far'){FAR=null;show('farS');drawStars();say(n);newFar()}else if(mode==='mem'){MEM=null;show('memS');drawStars();const g=gen;say(n,()=>{if(g===gen)say('Kan du finde to ens?')});newMem()}else{show('puzS');drawStars();say(n);newBoard()}};
 const pool=()=>ITEMS.filter(i=>cat==='alle'?i.cat!=='jul':i.cat===cat);
@@ -927,9 +928,9 @@ function sSnap(p,el){p.done=true;p.x=p.hx;p.y=p.hy;el.classList.add('anim','done
  ${d.map((x,k)=>`<g transform="${k===3?'translate(26 30) rotate(8 150 150)':''}" ${k===3?'style="filter:drop-shadow(0 6px 0 rgba(0,0,0,.25))"':''}><g clip-path="url(#hs${k})">${pic}</g><path d="${x}" fill="none" stroke="#2a2a2a" stroke-width="2.5" stroke-opacity=".6"/></g>`).join('')}</svg>`}
 /* ---------- Huskespil ---------- */
 // Par af figurer ligger tilfældigt spredt med bagsiden opad. Man vender to ad gangen; to ens bliver liggende.
-// Hver figur siger sin lyd, når den vendes. Antal par stiger langsomt: 2, 3, 3, 4, 4, 6 (forældremenu: fast antal).
+// Hver figur siger sin lyd, når den vendes. Højst 8 kort: 2, 3 og 4 par; klarer man 4 par (8 kort), har man vundet og starter forfra (forældremenu: fast antal).
 let MEM=null,memN=0;
-const memPairs=()=>ST.mp||[2,3,3,4,4,6][Math.min(memN,5)];
+const memPairs=()=>Math.min(4,ST.mp||[2,3,4][Math.min(memN,2)]);
 const BACK='<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="#3b7dd8"/><circle cx="50" cy="50" r="34" fill="#5b95e6"/><path d="M50 22l8 17 18 2-13 12 4 18-17-9-17 9 4-18-13-12 18-2Z" fill="#ffcf4a" stroke="#2a2a2a" stroke-width="3" stroke-linejoin="round"/></svg>';
 function newMem(){busy=false;const P=shuffle([...pool()]),n=Math.min(memPairs(),P.length);let set=[];
   // i "Det hele": helst figurer fra forskellige kategorier
@@ -957,7 +958,9 @@ $('mem').addEventListener('click',e=>{const b=e.target.closest('.mc');if(!b||!ME
   if(a.it.id===d.it.id){// et par: de bliver liggende, og stemmen siger, hvad det er
     MEM.open=[];a.done=d.done=true;busy=true;
     setTimeout(()=>{if(g!==gen)return;for(const j of[MEM.cards.indexOf(a),MEM.cards.indexOf(d)]){const x=$('mem').children[j];x.classList.add('done','hop')}sfx('pop');
-      say(praise(a.it),()=>{if(g!==gen)return;busy=false;if(MEM.cards.every(x=>x.done)){busy=true;memN++;say('Godt klaret!',()=>{if(g===gen)addStar(()=>setTimeout(()=>{if(g===gen)newMem()},500))})}})},Math.min(sndLen(a.it),1.6)*1000)}
+      say(praise(a.it),()=>{if(g!==gen)return;busy=false;if(MEM.cards.every(x=>x.done)){busy=true;memN++;const vandt=MEM.cards.length>=8;
+        // 8 kort klaret: vundet – fest, og så forfra med 2 par
+        say('Godt klaret!',()=>{if(g!==gen)return;if(vandt){stars=0;wins++;memN=0;drawStars();party(()=>{if(g===gen)newMem()})}else addStar(()=>setTimeout(()=>{if(g===gen)newMem()},500))})}})},Math.min(sndLen(a.it),1.6)*1000)}
   else MEM.t=setTimeout(()=>{if(g!==gen||MEM.open.length!==2)return;MEM.open.forEach(j=>memFlip(j,false));MEM.open=[]},2600)});
 // ikon på forsiden: et kort med bagsiden op og et vendt kort
 $('homeMem').innerHTML=`<div style="transform:translate(-14%,4%) rotate(-8deg) scale(.62)"><div class="mcard">${BACK}</div></div><div style="transform:translate(16%,-6%) rotate(7deg) scale(.62)"><div class="mcard fr">${svg('kat')}</div></div>`;

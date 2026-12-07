@@ -814,23 +814,23 @@ test('Huskespil: to forskellige kort vender om igen – af sig selv eller straks
 
 test('Huskespil: forældremenuen vælger antal par, og kortene ligger ikke i samme rækkefølge hver gang', async ({ page }) => {
   await H.open(page);
-  await H.setOpt(page, 'mp', '6');
+  await H.setOpt(page, 'mp', '4');
   await startMem(page, 'alle');
   const a = (await memState(page)).map(c => c.f);
-  expect(a.length).toBe(12);
+  expect(a.length).toBe(8);
   expect(memPairsOf(await memState(page)).every(p => p.length === 2)).toBe(true);
   // i "Det hele" er figurerne helst fra forskellige kategorier
   await page.locator('[data-back]:visible').first().tap();
   await page.getByRole('button', { name: H.CATS.alle }).tap(); await H.sleep(300);
   const b = (await memState(page)).map(c => c.f);
-  expect(b.length).toBe(12);
+  expect(b.length).toBe(8);
   expect(b.join()).not.toBe(a.join());
 });
 
 for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { width: 320, height: 480 }, 'meget lav': { width: 640, height: 300 } })) {
   test.describe(`Huskespil ${name}`, () => {
     test.use({ viewport: vp });
-    test('Huskespil med 6 par: alle kort ligger synligt på skærmen, tilfældigt spredt og uden at dække for hinanden', async ({ page }) => {
+    test('Huskespil med 4 par (højst 8 kort): alle kort ligger synligt på skærmen, tilfældigt spredt og uden at dække for hinanden', async ({ page }) => {
       const errors = await H.open(page);
       await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ mp: 6 })));
       await page.reload();
@@ -843,7 +843,7 @@ for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { wid
         return { n: cs.length, ov, ude: cs.filter(a => a.l < 0 || a.t < 0 || a.r > innerWidth || a.b > innerHeight).length,
           min: Math.min(...cs.map(a => a.w)), skaev: new Set(cs.map(a => /rotate\(([-\d.]+)/.exec(a.rot)[1])).size };
       });
-      expect(r.n).toBe(12);
+      expect(r.n).toBe(8);
       expect(r.ude).toBe(0);
       expect(r.ov).toBeLessThan(.05);
       expect(r.min).toBeGreaterThan(45);
@@ -869,4 +869,35 @@ test('Jul: kun julefigurer i Jul, og "Det hele" har ingen julefigurer', async ({
     await page.goto('/figurspil/'); await startLyt(page, 'alle'); await H.waitTarget(page);
     expect((await H.cardIds(page)).some(id => jul.includes(id))).toBe(false);
   }
+});
+
+async function memSolve(page) {
+  const pairs = memPairsOf(await memState(page));
+  for (const [a, b] of pairs) {
+    await memTap(page, a); await H.sleep(150); await memTap(page, b);
+    await expect.poll(async () => (await memState(page))[b].done, { timeout: 8000 }).toBe(true);
+    await H.sleep(2600);
+  }
+  return pairs.length;
+}
+test('Huskespil: højst 8 kort – 2, 3 og 4 par; 8 kort klaret = vundet og forfra; ny kategori starter forfra', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await H.open(page);
+  await startMem(page, 'gaard');
+  const n = [];
+  for (let r = 0; r < 3; r++) {
+    n.push((await memState(page)).length);
+    await memSolve(page);
+    if (r < 2) await expect.poll(async () => (await memState(page)).length, { timeout: 15000 }).toBe(n[r] + 2);
+  }
+  expect(n).toEqual([4, 6, 8]);
+  await expect(page.locator('#party')).toBeVisible({ timeout: 15000 });          // vundet: fest
+  await expect.poll(async () => (await memState(page)).length, { timeout: 30000 }).toBe(4);   // forfra med 2 par
+  // én runde mere, så skift kategori: starter forfra med 2 par
+  await memSolve(page);
+  await expect.poll(async () => (await memState(page)).length, { timeout: 15000 }).toBe(6);
+  await page.locator('[data-back]:visible').first().tap();
+  await page.getByRole('button', { name: H.CATS.vild }).tap(); await H.sleep(300);
+  expect((await memState(page)).length).toBe(4);
+  expect(errors).toEqual([]);
 });
