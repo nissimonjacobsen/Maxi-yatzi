@@ -38,7 +38,7 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .modes{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:18px;padding:8px 18px 24px;align-content:center;max-width:900px;margin:0 auto;width:100%}
 .big{border:5px solid var(--ink);border-radius:32px;background:#fff;box-shadow:0 8px 0 var(--ink);cursor:pointer;padding:12px;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;min-height:min(24vh,260px);font:700 28px Fredoka,sans-serif;color:var(--ink)}
 .big:active{transform:translateY(5px);box-shadow:0 3px 0 var(--ink)}
-.modes{grid-template-columns:repeat(5,minmax(0,1fr));min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.modes{grid-template-columns:repeat(6,minmax(0,1fr));min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .big{min-height:0;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
 .big .pic{width:min(100%,200px,calc(100vh - 210px));width:min(100%,200px,calc(100dvh - 210px));aspect-ratio:1;position:relative}
 .big{font-size:clamp(18px,2.6vw,28px);line-height:1.1;text-align:center}
@@ -102,6 +102,19 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .spc.done{filter:none;cursor:default}
 .spc .edge{transition:opacity .5s}.sframe.whole~.spc .edge{opacity:0}
 /* drejehåndtag: træk rundt med én finger */
+/* loppespil */
+.lop{flex:1;min-height:0;position:relative;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+.skal{position:absolute;border-radius:50%;border:5px solid var(--ink);background:radial-gradient(circle,#fff 0 58%,#efe6cf 60% 100%);box-shadow:0 7px 0 var(--ink),inset 0 9px 0 rgba(0,0,0,.1);display:grid;place-items:center;transition:transform .15s}
+.skal svg{width:72%;height:72%;display:block}
+.skal.aim{transform:scale(1.07);box-shadow:0 7px 0 var(--ink),0 0 0 8px rgba(255,207,74,.85)}
+.skal.glow{animation:sglow 1s ease-in-out infinite alternate}
+@keyframes sglow{to{box-shadow:0 7px 0 var(--ink),0 0 0 12px rgba(255,207,74,.95)}}
+.loppe{position:absolute;left:0;top:0;border-radius:50%;border:5px solid var(--ink);display:grid;place-items:center;will-change:transform;filter:drop-shadow(0 6px 0 rgba(0,0,0,.3));z-index:2}
+.loppe .in{width:80%;height:80%;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;border:3px solid rgba(0,0,0,.25)}
+.loppe .in svg{width:86%;height:86%;display:block}
+.loppe .wg{width:100%;height:100%;border-radius:50%;display:grid;place-items:center}
+.laim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.lpic{position:absolute;inset:0}
 /* huskespil */
 .mem{flex:1;min-height:0;position:relative;touch-action:manipulation}
 .mc{position:absolute;left:0;top:0;padding:0;border:0;background:none;cursor:pointer;perspective:700px;transition:transform .3s}
@@ -178,6 +191,7 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
   <button class="big" data-mode="sam" aria-label="Saml billedet"><div class="pic" id="homeSam"></div>Saml billedet</button>
   <button class="big" data-mode="far" aria-label="Farvelæg"><div class="pic" id="homeFar"></div>Farvelæg</button>
   <button class="big" data-mode="mem" aria-label="Huskespil"><div class="pic" id="homeMem"></div>Huskespil</button>
+  <button class="big" data-mode="lop" aria-label="Loppespil"><div class="pic" id="homeLop"></div>Loppespil</button>
  </div>
 </section>
 
@@ -207,6 +221,11 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
  <div class="mem" id="mem"></div>
 </section>
 
+<section id="lopS" class="screen hide">
+ <div class="bar"><button class="round" data-back="cats" aria-label="Tilbage"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#2a2a2a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="stars" id="starsO"></div><span style="width:62px"></span></div>
+ <div class="lop" id="lop"></div>
+</section>
+
 <section id="farS" class="screen hide">
  <div class="bar"><button class="round" data-back="cats" aria-label="Tilbage"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#2a2a2a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="stars" id="starsF"></div><button class="round" id="galBtn" aria-label="Galleri"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#ffcf4a" stroke="#2a2a2a" stroke-width="2"/><rect x="6" y="7" width="12" height="10" fill="#bfe7ff" stroke="#2a2a2a" stroke-width="1.5"/><path d="M6 17l4-5 3 3 2-2 3 4Z" fill="#5cbf4a" stroke="#2a2a2a" stroke-width="1.2" stroke-linejoin="round"/></svg></button></div>
  <div class="fwrap" id="fwrap"><div class="fstage" id="fstage"><div class="fpaper" id="fpaper"></div><button class="round fnext" id="fnext" aria-label="Ny tegning"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="#2a2a2a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="ftools" id="ftools"></div></div>
@@ -226,6 +245,8 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
  <div class="opt"><span>Brikker ligger skævt (kan drejes)</span><div class="seg" data-set="rot"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
  <div class="opt"><span>Brikker i Saml billedet</span><div class="seg" data-set="sn"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
  <div class="opt"><span>Par i Huskespil</span><div class="seg" data-set="mp"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+ <div class="opt"><span>Skåle i Loppespil</span><div class="seg" data-set="lb"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+ <div class="opt"><span>Hjælp til at sigte i Loppespil</span><div class="seg" data-set="lh"><button data-v="1">Til</button><button data-v="0">Fra</button></div></div>
  <div class="opt"><span>Farver i Farvelæg</span><div class="seg" data-set="fc"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button><button data-v="12">12</button></div></div>
  <div class="opt"><span>Galleri: <span id="gcount">0</span> tegninger</span><button class="pbtn" id="gdel">Slet alle</button></div>
  <div class="opt"><span>Antal billeder / brikker</span><div class="seg" data-set="n"><button data-v="0">Auto</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
@@ -657,7 +678,7 @@ const SNDS={"julemand":"SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAA
 // Indtalt dansk stemme (Azure, Christel): sætning -> fil i stemme/. Mangler en fil, bruges telefonens oplæsning.
 // sætningen efter et rigtigt svar, hvor dyret har sit eget udsagnsord (ellers "X siger lyd!")
 const SIG={pejs:'Ilden knitrer i pejsen!',sne:'Støvlerne knaser i sneen!',hest:'Hesten vrinsker!',bjoern:'Bjørnen brummer!',due:'Duen kurrer!',elefant:'Elefanten trutter!',loeve:'Løven brøler!',maage:'Mågen skriger!',mus:'Musen piber!',sael:'Sælen gøer!',ulv:'Ulven hyler!'};
-const VOX={"Hvem siger sådan?":"67e5bfa692","Hvad lyder sådan?":"37ec2d6460","Godt klaret!":"210b3c2884","Hvem siger?":"5ca921bab1","Puslespil":"ebbab096ac","Dyr på gården":"97a666c2ef","Vilde dyr":"7c5fe33204","Biler, tog og fly":"960c7c5b39","Musik":"687de8dadf","Det hele":"f40ae80258","Koen siger muh!":"2cbd4c7790","Ja! Koen siger muh!":"a3db3aff49","Grisen siger øf øf!":"f74a8e9b7b","Ja! Grisen siger øf øf!":"990ab4903e","Fåret siger mæh!":"7a14c41d1f","Ja! Fåret siger mæh!":"e0d441219a","Hanen siger kykeliky!":"61bdaeac14","Ja! Hanen siger kykeliky!":"afa7219390","Anden siger rap rap!":"321517851c","Ja! Anden siger rap rap!":"434de77119","Hunden siger vov vov!":"e726434795","Ja! Hunden siger vov vov!":"be54099504","Katten siger miav!":"4be7e32d30","Ja! Katten siger miav!":"12ca772702","Uglen siger uhu!":"7f93a3676f","Ja! Uglen siger uhu!":"d848051567","Det er en pingvin!":"3927280fc6","Ja! Det er en pingvin!":"4c36db32e9","Bilen siger dyt dyt!":"ea9d8cc982","Ja! Bilen siger dyt dyt!":"7a6060d61c","Toget siger tuut!":"f4b2bd3d29","Ja! Toget siger tuut!":"ac2ebade48","Det er en helikopter!":"7f706277c1","Ja! Det er en helikopter!":"4f41dceb22","Det er et fly!":"2d292f59ea","Ja! Det er et fly!":"4ff5587f13","Cyklen siger ring ring!":"8d16bdf16e","Ja! Cyklen siger ring ring!":"67f4ecd3a3","Brandbilen siger babu babu!":"6405dfde08","Ja! Brandbilen siger babu babu!":"b6c7705376","Skibet siger buuuh!":"96faa1522b","Ja! Skibet siger buuuh!":"66a77772ae","Det er et klaver!":"19d2e24137","Ja! Det er et klaver!":"507cd31b68","Det er en tromme!":"76923f6da7","Ja! Det er en tromme!":"db611d1558","Det er en guitar!":"33116a85d8","Ja! Det er en guitar!":"257826aca1","Det er en xylofon!":"fd6cb3be6d","Ja! Det er en xylofon!":"603f89df63","Det er en trompet!":"34dcf68585","Ja! Det er en trompet!":"356852724a","Det er et rasleæg!":"121ad7585f","Ja! Det er et rasleæg!":"4c38bdc9ee","Kyllingen siger pip pip!":"067190d3c0","Ja! Kyllingen siger pip pip!":"023a3bcff2","Geden siger mæ-æ-æh!":"d3ab462366","Ja! Geden siger mæ-æ-æh!":"8fddaf3c28","Æslet siger i-a!":"30dfcaa0f5","Ja! Æslet siger i-a!":"f080079823","Kalkunen siger kluk kluk!":"944ebf2cfe","Ja! Kalkunen siger kluk kluk!":"1be2036768","Kragen siger kra kra!":"8575907f3a","Ja! Kragen siger kra kra!":"0294c2c413","Det er en papegøje!":"20b1d282da","Ja! Det er en papegøje!":"dd70f0a0b9","Gøgen siger kuk-kuk!":"c48a6c539e","Ja! Gøgen siger kuk-kuk!":"8c54920b68","Traktoren siger put put!":"d99c97f0e7","Ja! Traktoren siger put put!":"434c185d5b","Motorcyklen siger vrrrum!":"d283f583ab","Ja! Motorcyklen siger vrrrum!":"d85ac90fd0","Det er en politibil!":"5d457db478","Ja! Det er en politibil!":"90131deb3f","Det er en lastbil!":"a7a7cda354","Ja! Det er en lastbil!":"f46e9d988e","Det er en bus!":"275ab8f282","Ja! Det er en bus!":"e3af243007","Det er en raket!":"f539371600","Ja! Det er en raket!":"c793099fc3","Det er en gravko!":"6c34aa41aa","Ja! Det er en gravko!":"8e9d2823d1","Det er en violin!":"facb365dd5","Ja! Det er en violin!":"f839e5cae9","Det er en fløjte!":"1142b8edac","Ja! Det er en fløjte!":"daa2bf3952","Det er en harmonika!":"870e32facb","Ja! Det er en harmonika!":"ec825f5763","Det er et bækken!":"7d99cf04c1","Ja! Det er et bækken!":"2fa75f9c9a","Det er en tamburin!":"a517ac7866","Ja! Det er en tamburin!":"2e2ed9ab0f","Det er en triangel!":"32a2bfb464","Ja! Det er en triangel!":"b4cb8917fa","Det er en harpe!":"93398b0e4f","Ja! Det er en harpe!":"d71e41cc8f","Saml billedet":"7bfcbfaf00","Farvelæg":"18ba9c719c","Rød":"54397ad46e","Gul":"9b0631fb22","Grøn":"102898eeda","Blå":"14f337f87f","Orange":"909cea0c97","Lilla":"2c24feb609","Lyserød":"83b46cf3a5","Brun":"7d7c1f07c8","Viskelæder":"f10a85088d","Sikke flotte farver!":"6e17ef7475","Huskespil":"e5c5a0566a","Hesten vrinsker!":"b65c557c8c","Ja! Hesten vrinsker!":"9093cc6ee9","Bjørnen brummer!":"0c56a9ce04","Ja! Bjørnen brummer!":"cc9a09dcbb","Duen kurrer!":"9fe434d565","Ja! Duen kurrer!":"b3addb6799","Elefanten trutter!":"59fb638bc3","Ja! Elefanten trutter!":"01f97983fe","Løven brøler!":"370d22cf24","Ja! Løven brøler!":"57964d06ec","Mågen skriger!":"38edb60a03","Ja! Mågen skriger!":"f19f1685e4","Musen piber!":"f18995d21e","Ja! Musen piber!":"b799135272","Sælen gøer!":"c0536e1693","Ja! Sælen gøer!":"1feb966126","Ulven hyler!":"942f0ce974","Ja! Ulven hyler!":"9d1ccbcf8d","Bien siger zumm zumm!":"ccc1be651c","Ja! Bien siger zumm zumm!":"c70a316cc7","Frøen siger kvæk kvæk!":"185f77eefd","Ja! Frøen siger kvæk kvæk!":"3534154154","Klokken siger ding dong!":"6da4be1798","Ja! Klokken siger ding dong!":"c8b73a6e9e","Slangen siger ssss! Ssss!":"df2d863f3e","Ja! Slangen siger ssss! Ssss!":"a7d6217af9","Gåsen siger gæk gæk!":"c159153707","Ja! Gåsen siger gæk gæk!":"0864839f4e","Aben siger uh uh ah ah!":"6efe162406","Ja! Aben siger uh uh ah ah!":"35076dbacc","Jul":"a2866cd6ef","Julemanden siger ho ho ho!":"287c434801","Ja! Julemanden siger ho ho ho!":"62c91cbff5","Kaneklokkerne siger kling klang!":"2c84c14895","Ja! Kaneklokkerne siger kling klang!":"a34ba915d0","Ilden knitrer i pejsen!":"06f39fd467","Ja! Ilden knitrer i pejsen!":"9beb1f034c","Støvlerne knaser i sneen!":"e80939fe44","Ja! Støvlerne knaser i sneen!":"3a6ae36b9d","Det er en julegave!":"f143709a80","Ja! Det er en julegave!":"6dd5590742","Det er en spilledåse!":"6c75be5d45","Ja! Det er en spilledåse!":"2c135dc85b","Drillenissen siger hihi!":"d272081c78","Ja! Drillenissen siger hihi!":"491320b263","Kan du finde to ens?":"365781e1fa","Turkis":"39dac8ef5f","Lyseblå":"408c14a728","Grå":"d0168630c6","Sort":"6b46ae4842"};
+const VOX={"Hvem siger sådan?":"67e5bfa692","Hvad lyder sådan?":"37ec2d6460","Godt klaret!":"210b3c2884","Hvem siger?":"5ca921bab1","Puslespil":"ebbab096ac","Dyr på gården":"97a666c2ef","Vilde dyr":"7c5fe33204","Biler, tog og fly":"960c7c5b39","Musik":"687de8dadf","Det hele":"f40ae80258","Koen siger muh!":"2cbd4c7790","Ja! Koen siger muh!":"a3db3aff49","Grisen siger øf øf!":"f74a8e9b7b","Ja! Grisen siger øf øf!":"990ab4903e","Fåret siger mæh!":"7a14c41d1f","Ja! Fåret siger mæh!":"e0d441219a","Hanen siger kykeliky!":"61bdaeac14","Ja! Hanen siger kykeliky!":"afa7219390","Anden siger rap rap!":"321517851c","Ja! Anden siger rap rap!":"434de77119","Hunden siger vov vov!":"e726434795","Ja! Hunden siger vov vov!":"be54099504","Katten siger miav!":"4be7e32d30","Ja! Katten siger miav!":"12ca772702","Uglen siger uhu!":"7f93a3676f","Ja! Uglen siger uhu!":"d848051567","Det er en pingvin!":"3927280fc6","Ja! Det er en pingvin!":"4c36db32e9","Bilen siger dyt dyt!":"ea9d8cc982","Ja! Bilen siger dyt dyt!":"7a6060d61c","Toget siger tuut!":"f4b2bd3d29","Ja! Toget siger tuut!":"ac2ebade48","Det er en helikopter!":"7f706277c1","Ja! Det er en helikopter!":"4f41dceb22","Det er et fly!":"2d292f59ea","Ja! Det er et fly!":"4ff5587f13","Cyklen siger ring ring!":"8d16bdf16e","Ja! Cyklen siger ring ring!":"67f4ecd3a3","Brandbilen siger babu babu!":"6405dfde08","Ja! Brandbilen siger babu babu!":"b6c7705376","Skibet siger buuuh!":"96faa1522b","Ja! Skibet siger buuuh!":"66a77772ae","Det er et klaver!":"19d2e24137","Ja! Det er et klaver!":"507cd31b68","Det er en tromme!":"76923f6da7","Ja! Det er en tromme!":"db611d1558","Det er en guitar!":"33116a85d8","Ja! Det er en guitar!":"257826aca1","Det er en xylofon!":"fd6cb3be6d","Ja! Det er en xylofon!":"603f89df63","Det er en trompet!":"34dcf68585","Ja! Det er en trompet!":"356852724a","Det er et rasleæg!":"121ad7585f","Ja! Det er et rasleæg!":"4c38bdc9ee","Kyllingen siger pip pip!":"067190d3c0","Ja! Kyllingen siger pip pip!":"023a3bcff2","Geden siger mæ-æ-æh!":"d3ab462366","Ja! Geden siger mæ-æ-æh!":"8fddaf3c28","Æslet siger i-a!":"30dfcaa0f5","Ja! Æslet siger i-a!":"f080079823","Kalkunen siger kluk kluk!":"944ebf2cfe","Ja! Kalkunen siger kluk kluk!":"1be2036768","Kragen siger kra kra!":"8575907f3a","Ja! Kragen siger kra kra!":"0294c2c413","Det er en papegøje!":"20b1d282da","Ja! Det er en papegøje!":"dd70f0a0b9","Gøgen siger kuk-kuk!":"c48a6c539e","Ja! Gøgen siger kuk-kuk!":"8c54920b68","Traktoren siger put put!":"d99c97f0e7","Ja! Traktoren siger put put!":"434c185d5b","Motorcyklen siger vrrrum!":"d283f583ab","Ja! Motorcyklen siger vrrrum!":"d85ac90fd0","Det er en politibil!":"5d457db478","Ja! Det er en politibil!":"90131deb3f","Det er en lastbil!":"a7a7cda354","Ja! Det er en lastbil!":"f46e9d988e","Det er en bus!":"275ab8f282","Ja! Det er en bus!":"e3af243007","Det er en raket!":"f539371600","Ja! Det er en raket!":"c793099fc3","Det er en gravko!":"6c34aa41aa","Ja! Det er en gravko!":"8e9d2823d1","Det er en violin!":"facb365dd5","Ja! Det er en violin!":"f839e5cae9","Det er en fløjte!":"1142b8edac","Ja! Det er en fløjte!":"daa2bf3952","Det er en harmonika!":"870e32facb","Ja! Det er en harmonika!":"ec825f5763","Det er et bækken!":"7d99cf04c1","Ja! Det er et bækken!":"2fa75f9c9a","Det er en tamburin!":"a517ac7866","Ja! Det er en tamburin!":"2e2ed9ab0f","Det er en triangel!":"32a2bfb464","Ja! Det er en triangel!":"b4cb8917fa","Det er en harpe!":"93398b0e4f","Ja! Det er en harpe!":"d71e41cc8f","Saml billedet":"7bfcbfaf00","Farvelæg":"18ba9c719c","Rød":"54397ad46e","Gul":"9b0631fb22","Grøn":"102898eeda","Blå":"14f337f87f","Orange":"909cea0c97","Lilla":"2c24feb609","Lyserød":"83b46cf3a5","Brun":"7d7c1f07c8","Viskelæder":"f10a85088d","Sikke flotte farver!":"6e17ef7475","Huskespil":"e5c5a0566a","Hesten vrinsker!":"b65c557c8c","Ja! Hesten vrinsker!":"9093cc6ee9","Bjørnen brummer!":"0c56a9ce04","Ja! Bjørnen brummer!":"cc9a09dcbb","Duen kurrer!":"9fe434d565","Ja! Duen kurrer!":"b3addb6799","Elefanten trutter!":"59fb638bc3","Ja! Elefanten trutter!":"01f97983fe","Løven brøler!":"370d22cf24","Ja! Løven brøler!":"57964d06ec","Mågen skriger!":"38edb60a03","Ja! Mågen skriger!":"f19f1685e4","Musen piber!":"f18995d21e","Ja! Musen piber!":"b799135272","Sælen gøer!":"c0536e1693","Ja! Sælen gøer!":"1feb966126","Ulven hyler!":"942f0ce974","Ja! Ulven hyler!":"9d1ccbcf8d","Bien siger zumm zumm!":"ccc1be651c","Ja! Bien siger zumm zumm!":"c70a316cc7","Frøen siger kvæk kvæk!":"185f77eefd","Ja! Frøen siger kvæk kvæk!":"3534154154","Klokken siger ding dong!":"6da4be1798","Ja! Klokken siger ding dong!":"c8b73a6e9e","Slangen siger ssss! Ssss!":"df2d863f3e","Ja! Slangen siger ssss! Ssss!":"a7d6217af9","Gåsen siger gæk gæk!":"c159153707","Ja! Gåsen siger gæk gæk!":"0864839f4e","Aben siger uh uh ah ah!":"6efe162406","Ja! Aben siger uh uh ah ah!":"35076dbacc","Jul":"a2866cd6ef","Julemanden siger ho ho ho!":"287c434801","Ja! Julemanden siger ho ho ho!":"62c91cbff5","Kaneklokkerne siger kling klang!":"2c84c14895","Ja! Kaneklokkerne siger kling klang!":"a34ba915d0","Ilden knitrer i pejsen!":"06f39fd467","Ja! Ilden knitrer i pejsen!":"9beb1f034c","Støvlerne knaser i sneen!":"e80939fe44","Ja! Støvlerne knaser i sneen!":"3a6ae36b9d","Det er en julegave!":"f143709a80","Ja! Det er en julegave!":"6dd5590742","Det er en spilledåse!":"6c75be5d45","Ja! Det er en spilledåse!":"2c135dc85b","Drillenissen siger hihi!":"d272081c78","Ja! Drillenissen siger hihi!":"491320b263","Kan du finde to ens?":"365781e1fa","Turkis":"39dac8ef5f","Lyseblå":"408c14a728","Grå":"d0168630c6","Sort":"6b46ae4842","Loppespil":"1488d2f31b","Hvor er koen?":"e72cf50cd1","Hvor er grisen?":"e9d83c2e95","Hvor er fåret?":"a3e6eb6d60","Hvor er hesten?":"cc004867f4","Hvor er hanen?":"1d5b3188ee","Hvor er anden?":"c1dd975867","Hvor er hunden?":"84163d7a73","Hvor er katten?":"847d4359f1","Hvor er elefanten?":"530e02e15b","Hvor er løven?":"0ac8684df1","Hvor er aben?":"d03edb2f35","Hvor er uglen?":"3016dfbe77","Hvor er frøen?":"c98d110d5a","Hvor er pingvinen?":"9eda9a68e1","Hvor er musen?":"7c307dac27","Hvor er bilen?":"3ec9cce28b","Hvor er toget?":"31a098ed68","Hvor er helikopteren?":"781a6f7f37","Hvor er flyet?":"027915093c","Hvor er cyklen?":"8d1d275b59","Hvor er brandbilen?":"27edaea786","Hvor er skibet?":"40bfe39452","Hvor er klaveret?":"e527ae161b","Hvor er trommen?":"d48aa52c3d","Hvor er guitaren?":"cc9bf55afc","Hvor er xylofonen?":"cc833cc71b","Hvor er trompeten?":"777641ae43","Hvor er klokken?":"029a2cf653","Hvor er rasleægget?":"129b4b41d0","Hvor er kyllingen?":"e601e47d51","Hvor er geden?":"d711984030","Hvor er æslet?":"6ec4a4f741","Hvor er gåsen?":"3ca1a41662","Hvor er kalkunen?":"cab5eb9b24","Hvor er duen?":"0715627b5d","Hvor er kragen?":"b768ee3cb1","Hvor er bien?":"e440dbcd4c","Hvor er bjørnen?":"13b3153ae5","Hvor er ulven?":"68a82b2301","Hvor er slangen?":"918a8c64a1","Hvor er papegøjen?":"2f62529e58","Hvor er sælen?":"4909eccfef","Hvor er mågen?":"1bf9dd1294","Hvor er gøgen?":"28c85c1be7","Hvor er traktoren?":"f736abbb59","Hvor er motorcyklen?":"9f4adc4609","Hvor er politibilen?":"be91b2c9db","Hvor er lastbilen?":"4d98831998","Hvor er bussen?":"d28727b68b","Hvor er raketten?":"a4c6e4e353","Hvor er gravkoen?":"0954444ffb","Hvor er violinen?":"d1ec1904d2","Hvor er fløjten?":"82b649aaeb","Hvor er harmonikaen?":"8a1cc9ef07","Hvor er bækkenet?":"f7fdbab8a7","Hvor er tamburinen?":"9f91fa08df","Hvor er trianglen?":"f8f57f23ba","Hvor er harpen?":"9553e3482e","Hvor er julemanden?":"b82fa95fa3","Hvor er kaneklokkerne?":"50807f4746","Hvor er pejsen?":"5005a8c9ac","Hvor er støvlerne?":"ff0df43f3a","Hvor er julegaven?":"95bc578a26","Hvor er spilledåsen?":"42abec6778","Hvor er drillenissen?":"9ba06acbda"};
 {
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.floor(Math.random()*n);
@@ -666,7 +687,7 @@ const svg=(id,cls='')=>`<svg class="fig ${cls}" viewBox="0 0 200 200" aria-hidde
 const byId=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
 const CATS=[['gaard','Dyr på gården',['ko','gris','faar','hund']],['vild','Vilde dyr',['loeve','elefant','abe','froe']],['trafik','Biler, tog og fly',['bil','tog','fly','brandbil']],['musik','Musik',['tromme','guitar','trompet','xylofon']],['jul','Jul',['julemand']],['alle','Det hele',['ko','elefant','bil','tromme']]];
 const CATBG={gaard:'w-gaard',vild:'w-vild',trafik:'w-trafik',musik:'w-musik',jul:'w-jul',alle:'w-alle'};
-let ST={voice:1,rot:0,n:0,fs:1,sn:0,fc:12,mp:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
+let ST={voice:1,rot:0,n:0,fs:1,sn:0,fc:12,mp:0,lb:0,lh:1};try{Object.assign(ST,JSON.parse(localStorage.getItem('figurspil')||'{}'))}catch(e){}
 if(ST.mp>4)ST.mp=4;   // Huskespil har højst 8 kort (4 par)
 const save=()=>{try{localStorage.setItem('figurspil',JSON.stringify(ST))}catch(e){}};
 let mode='lyt',cat='gaard',busy=false,stars=0,wins=0;
@@ -702,6 +723,7 @@ const SYN={
  skib(a,t){const L=a.createBiquadFilter();L.type='lowpass';L.frequency.value=420;L.connect(out(a));[82,123].forEach(f=>{const o=osc(a,'sawtooth',f,t,1.4,.35,.12,.35,L);o.frequency.linearRampToValueAtTime(f*.94,t+1.8)})},
  pop(a,t){const o=osc(a,'sine',660,t,.05,.35,.005,.12);o.frequency.exponentialRampToValueAtTime(1320,t+.12)},
  plop(a,t){const o=osc(a,'sine',520,t,.03,.4,.004,.12);o.frequency.exponentialRampToValueAtTime(200,t+.14);noise(a,t,.02,1800,1.2,.12)},
+ hop(a,t){const o=osc(a,'sine',300,t,.06,.22,.005,.1);o.frequency.exponentialRampToValueAtTime(950,t+.14)},
  boing(a,t){const o=osc(a,'sine',320,t,.15,.25,.01,.15);o.frequency.exponentialRampToValueAtTime(170,t+.3)},
  tada(a,t){[523,659,784,1047].forEach((f,i)=>osc(a,'triangle',f,t+i*.11,i===3?.5:.06,.22,.01,.3))},
  klap(a,t){for(let i=0;i<70;i++){const d=t+Math.random()*2.4,v=.35*(.4+.6*Math.sin(Math.PI*Math.min(1,(d-t)/2.4*1.2)));for(let k=0;k<3;k++)noise(a,d+k*.009,.02,900+Math.random()*900,.9,v*(k===2?1:.6))}}
@@ -737,7 +759,7 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const praise=it=>SIG[it.id]||(it.ord?`${cap(it.be)} siger ${it.ord}!`:`Det er ${it.ub}!`);
 
 /* ---------- skærme ---------- */
-function show(id){gen++;tapTok++;hush();if(typeof holdClear==='function')holdClear(false);const pt=$('party');pt.classList.add('hide');pt.innerHTML='';for(const s of['home','cats','lyt','puzS','samS','memS','farS','galS'])$(s).classList.toggle('hide',s!==id);$('gbig').classList.add('hide');stopVoice();if(id==='cats')catLayout()}
+function show(id){gen++;tapTok++;hush();if(typeof holdClear==='function')holdClear(false);const pt=$('party');pt.classList.add('hide');pt.innerHTML='';for(const s of['home','cats','lyt','puzS','samS','memS','lopS','farS','galS'])$(s).classList.toggle('hide',s!==id);$('gbig').classList.add('hide');stopVoice();if(id==='cats')catLayout()}
 // kategorierne skal altid kunne ses uden at scrolle (også liggende telefon)
 function catLayout(){const g=$('cgrid'),sec=$('cats'),n=g.children.length,W=g.clientWidth-32,H=sec.clientHeight-sec.querySelector('.bar').offsetHeight-28-8;if(!n||W<=0||H<=0)return;let best=[0,1];for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cs=Math.min((W-(c-1)*16)/c,(H-(r-1)*16)/r);if(cs>best[0])best=[cs,c]}g.style.setProperty('--cs',Math.floor(Math.min(best[0],320))+'px');g.style.setProperty('--cols',best[1])}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(b){busy=false;show(b.dataset.back)}});
@@ -756,15 +778,15 @@ $('homeLyt').innerHTML=svg('ko');$('homePuz').innerHTML=`<div>${svg('elefant','s
 // Fuld skærm skjuler systembjælkerne, så et stryg fra kanten (fx Samsungs kantpanel eller
 // tilbage-gestus) ikke så let tager barnet ud af spillet.
 function fullscreen(){try{const d=document.documentElement;if(ST.fs&&!document.fullscreenElement&&document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}}
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{fullscreen();mode=b.dataset.mode;show('cats');say({lyt:'Hvem siger?',sam:'Saml billedet',far:'Farvelæg',mem:'Huskespil'}[mode]||'Puslespil')});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{fullscreen();mode=b.dataset.mode;show('cats');say({lyt:'Hvem siger?',sam:'Saml billedet',far:'Farvelæg',mem:'Huskespil',lop:'Loppespil'}[mode]||'Puslespil')});
 $('cgrid').innerHTML=CATS.map(([k,n,ic])=>`<button class="cat ${CATBG[k]}" data-cat="${k}" aria-label="${n}">${k==='alle'?`<div class="four">${ic.map(i=>`<div>${svg(i)}</div>`).join('')}</div>`:`<div class="one">${svg(ic[0])}</div>`}</button>`).join('');
 $('cgrid').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;cat=b.dataset.cat;stars=0;wins=0;PZ=null;memN=0;const n=CATS.find(c=>c[0]===cat)[1];
-  const w=CATBG[cat];for(const s of['lyt','puzS','samS','memS','farS'])$(s).className='screen hide '+w;
-  if(mode==='lyt'){show('lyt');drawStars();const g=gen;say(n,()=>{if(g===gen)lytRound()})}else if(mode==='sam'){SAM=null;show('samS');drawStars();say(n);newSam()}else if(mode==='far'){FAR=null;show('farS');drawStars();say(n);newFar()}else if(mode==='mem'){MEM=null;show('memS');drawStars();const g=gen;say(n,()=>{if(g===gen)say('Kan du finde to ens?')});newMem()}else{show('puzS');drawStars();say(n);newBoard()}};
+  const w=CATBG[cat];for(const s of['lyt','puzS','samS','memS','lopS','farS'])$(s).className='screen hide '+w;
+  if(mode==='lyt'){show('lyt');drawStars();const g=gen;say(n,()=>{if(g===gen)lytRound()})}else if(mode==='sam'){SAM=null;show('samS');drawStars();say(n);newSam()}else if(mode==='far'){FAR=null;show('farS');drawStars();say(n);newFar()}else if(mode==='lop'){LOP=null;show('lopS');drawStars();const g=gen;newLop(false);say(n,()=>{if(g===gen&&LOP)lopAsk()})}else if(mode==='mem'){MEM=null;show('memS');drawStars();const g=gen;say(n,()=>{if(g===gen)say('Kan du finde to ens?')});newMem()}else{show('puzS');drawStars();say(n);newBoard()}};
 const pool=()=>ITEMS.filter(i=>cat==='alle'?i.cat!=='jul':i.cat===cat);
 const nPick=()=>ST.n?ST.n:(wins<(mode==='puz'?2:1)?2:3);
 const STAR='<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8Z" fill="F" stroke="#2a2a2a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-function drawStars(){const N=mode==='puz'&&PZ?PZ.items.length:5;const h=Array.from({length:N},(_,i)=>`<b>${STAR.replace('F',i<stars?'#ffcf4a':'#fff')}</b>`).join('');$('starsL').innerHTML=h;$('starsP').innerHTML=h;$('starsS').innerHTML=h;$('starsF').innerHTML=h;$('starsM').innerHTML=h}
+function drawStars(){const N=mode==='puz'&&PZ?PZ.items.length:5;const h=Array.from({length:N},(_,i)=>`<b>${STAR.replace('F',i<stars?'#ffcf4a':'#fff')}</b>`).join('');$('starsL').innerHTML=h;$('starsP').innerHTML=h;$('starsS').innerHTML=h;$('starsF').innerHTML=h;$('starsM').innerHTML=h;$('starsO').innerHTML=h}
 function addStar(cb){const g=gen;stars++;drawStars();if(stars>=5){stars=0;wins++;setTimeout(()=>{if(g===gen)party(()=>{if(g===gen){drawStars();cb()}})},700)}else cb()}
 
 /* ---------- Hvem siger? ---------- */
@@ -786,7 +808,7 @@ $('cards').onclick=e=>{const b=e.target.closest('.card');if(!b||busy)return;cons
   else{// mange hurtige tryk: kun ét forkert svar pr. 600 ms, og kun det seneste gentager lyden
    const now=Date.now();if(now-lastWrong<600){tapTok--;return}lastWrong=now;
    hush();b.classList.add('wig');sfx('boing');say(praise(it),()=>{if(g===gen&&t===tapTok&&!busy)setTimeout(()=>{if(g===gen&&t===tapTok&&!busy)sound(target)},300)})}};
-addEventListener('resize',()=>{if(!$('memS').classList.contains('hide'))memLayout();if(FAR&&FAR.pl)FAR.pl.forEach(pl=>{pl.vp=null;pl.cov=null;pl.col=null});if(!$('samS').classList.contains('hide'))samLayout();if(!$('farS').classList.contains('hide'))farLayout();if(!$('cats').classList.contains('hide'))catLayout();if(!$('lyt').classList.contains('hide')&&choices.length)$('cards').style.setProperty('--cs',cardSize(choices.length)+'px');if(!$('puzS').classList.contains('hide'))layout()});
+addEventListener('resize',()=>{if(!$('memS').classList.contains('hide'))memLayout();if(!$('lopS').classList.contains('hide'))lopLayout();if(FAR&&FAR.pl)FAR.pl.forEach(pl=>{pl.vp=null;pl.cov=null;pl.col=null});if(!$('samS').classList.contains('hide'))samLayout();if(!$('farS').classList.contains('hide'))farLayout();if(!$('cats').classList.contains('hide'))catLayout();if(!$('lyt').classList.contains('hide')&&choices.length)$('cards').style.setProperty('--cs',cardSize(choices.length)+'px');if(!$('puzS').classList.contains('hide'))layout()});
 
 /* ---------- Puslespil ---------- */
 let PZ=null;
@@ -964,6 +986,79 @@ $('mem').addEventListener('click',e=>{const b=e.target.closest('.mc');if(!b||!ME
   else MEM.t=setTimeout(()=>{if(g!==gen||MEM.open.length!==2)return;MEM.open.forEach(j=>memFlip(j,false));MEM.open=[]},2600)});
 // ikon på forsiden: et kort med bagsiden op og et vendt kort
 $('homeMem').innerHTML=`<div style="transform:translate(-14%,4%) rotate(-8deg) scale(.62)"><div class="mcard">${BACK}</div></div><div style="transform:translate(16%,-6%) rotate(7deg) scale(.62)"><div class="mcard fr">${svg('kat')}</div></div>`;
+
+/* ---------- Loppespil ----------
+   En loppe med et billede skal skydes hen i skålen med samme figur. Man kan både trække
+   loppen tilbage og slippe (som en slangebøsse) og stryge fingeren hen mod skålen. Med hjælp
+   (standard) trækkes et næsten-ramt skud ind i den nærmeste skål, og efter to forsøg lyser
+   den rigtige skål. Man kan trække hvor som helst på brættet – små fingre rammer ikke altid loppen. */
+let LOP=null,lopLast=null,lopCol=0;
+const LCOL=['#e8453c','#3b7dd8','#5cbf4a','#8e5bd0','#ff8a1f','#ff7a9c','#2ec4b6'];
+const lopCount=()=>Math.min(4,ST.lb||[2,3,4][Math.min(wins,2)]);
+function lopAsk(){if(LOP)say('Hvor er '+LOP.t.be+'?')}
+function newLop(ask=true){const P=pool(),n=Math.min(lopCount(),P.length);let t;
+  do{t=P[rnd(P.length)]}while(P.length>1&&t===lopLast);lopLast=t;
+  const others=shuffle(P.filter(i=>i!==t&&(cat!=='alle'||i.cat!==t.cat||Math.random()<.3))).slice(0,n-1);
+  const bowls=shuffle([t,...others]);
+  LOP={t,bowls,jit:bowls.map(()=>[Math.random()-.5,Math.random()-.5]),miss:0,busy:false,col:LCOL[lopCol++%LCOL.length],pos:[],R:0,fx:0,fy:0,fr:0,x:0,y:0,s:1};
+  $('lop').innerHTML=bowls.map((b,i)=>`<div class="skal" data-i="${i}" data-id="${b.id}">${svg(b.id)}</div>`).join('')+
+    `<svg class="laim" id="laim"><path d="" fill="none" stroke="#2a2a2a" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 14" opacity=".55"/><circle r="0" fill="none" stroke="#2a2a2a" stroke-width="4" stroke-dasharray="6 8" opacity=".5"/></svg>`+
+    `<div class="loppe" id="loppe" data-id="${t.id}" style="background:${LOP.col}"><div class="wg"><div class="in">${svg(t.id)}</div></div></div>`;
+  lopLayout();if(ask)lopAsk()}
+function lopLayout(){if(!LOP)return;const el=$('lop'),W=el.clientWidth,H=el.clientHeight;if(W<=0||H<=0)return;
+  // stående: skålene øverst og loppen nederst; liggende: loppen til venstre og skålene til højre
+  const side=W>H*1.25,n=LOP.bowls.length,pad=12,X0=side?Math.min(W*.3,H*.75):0,AW=W-X0,AH=side?H:H*.6;let best=null;
+  for(const rows of[1,2]){if(rows>Math.max(1,Math.floor(n/2)))continue;   // aldrig to skåle lige over hinanden
+    const cols=Math.ceil(n/rows),R=Math.min((AW-2*pad)/cols/2*.84,(AH-2*pad)/rows/2*.84,120);if(!best||R>best.R)best={R,rows}}
+  const {R,rows}=best;LOP.R=R;LOP.pos=[];let k=0;
+  for(let r=0;r<rows;r++){const inRow=r===0?Math.ceil(n/rows):n-Math.ceil(n/rows),cw=(AW-2*pad)/inRow,ch=(AH-2*pad)/rows;
+    for(let c=0;c<inRow;c++,k++){const j=LOP.jit[k],sx=Math.max(0,cw/2-R-6),sy=Math.max(0,ch/2-R-8);
+      LOP.pos.push([X0+pad+cw*(c+.5)+j[0]*sx*1.6,pad+ch*(r+.5)+j[1]*sy*1.6])}}
+  [...el.querySelectorAll('.skal')].forEach((b,i)=>{const [x,y]=LOP.pos[i];Object.assign(b.style,{left:x-R+'px',top:y-R+'px',width:2*R+'px',height:2*R+'px'})});
+  const fr=LOP.fr=Math.max(34,Math.min(R*.72,66));
+  if(side){LOP.fx=Math.max(fr+18,X0*.42);LOP.fy=H*.62}else{LOP.fx=W/2;LOP.fy=H-fr-Math.max(18,H*.1)}
+  LOP.ux=side?1:0;LOP.uy=side?0:-1;   // retningen mod skålene
+  const lp=$('loppe');lp.style.width=lp.style.height=2*fr+'px';
+  $('laim').setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!LOP.busy){LOP.x=LOP.fx;LOP.y=LOP.fy;LOP.s=1;lopPut()}}
+function lopPut(){const lp=$('loppe');if(lp)lp.style.transform=`translate(${LOP.x-LOP.fr}px,${LOP.y-LOP.fr}px) scale(${LOP.s})`}
+// hvor lander loppen for et træk (dx,dy)? mod skålene = stryg, væk fra dem = træk tilbage og slip
+function lopAim(dx,dy){const W=$('lop').clientWidth,H=$('lop').clientHeight,k=dx*LOP.ux+dy*LOP.uy>0?2.4:-3.2;
+  let x=LOP.fx+dx*k,y=LOP.fy+dy*k;x=Math.max(10,Math.min(W-10,x));y=Math.max(10,Math.min(H-10,y));
+  const R=LOP.R,d=LOP.pos.map(([bx,by])=>Math.hypot(bx-x,by-y));let hit=-1,m=Math.min(...d);
+  if(ST.lh!==0){if(m<R*1.9)hit=d.indexOf(m);
+    else{const a=Math.atan2(y-LOP.fy,x-LOP.fx),len=Math.hypot(x-LOP.fx,y-LOP.fy);let bd=1e9;   // skåle i skuddets retning: den der ligger nærmest landingsstedet
+      LOP.pos.forEach(([bx,by],i)=>{const b=Math.atan2(by-LOP.fy,bx-LOP.fx),da=Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)));if(da<.33&&len>.3*Math.hypot(bx-LOP.fx,by-LOP.fy)&&d[i]<bd){bd=d[i];hit=i}})}}
+  else if(m<R*.95)hit=d.indexOf(m);
+  if(hit>=0)[x,y]=LOP.pos[hit];return{x,y,hit}}
+function lopArc(x0,y0,x1,y1){const h=Math.min($('lop').clientHeight*.35,40+Math.hypot(x1-x0,y1-y0)*.35);return{h,cx:(x0+x1)/2,cy:(y0+y1)/2-2*h}}
+function lopPreview(a){const sv=$('laim');if(!sv)return;const p=sv.querySelector('path'),c=sv.querySelector('circle');
+  document.querySelectorAll('#lop .skal').forEach((b,i)=>b.classList.toggle('aim',!!a&&a.hit===i));
+  if(!a){p.setAttribute('d','');c.setAttribute('r',0);return}
+  const q=lopArc(LOP.fx,LOP.fy,a.x,a.y);p.setAttribute('d',`M${LOP.fx} ${LOP.fy}Q${q.cx} ${q.cy} ${a.x} ${a.y}`);
+  if(a.hit<0){c.setAttribute('cx',a.x);c.setAttribute('cy',a.y);c.setAttribute('r',LOP.fr*.7)}else c.setAttribute('r',0)}
+function lopJump(x1,y1,s1,ms,cb){const g=gen,x0=LOP.x,y0=LOP.y,s0=LOP.s,q=lopArc(x0,y0,x1,y1),T0=performance.now();
+  const step=now=>{if(g!==gen||!LOP)return;const t=Math.min(1,(now-T0)/ms),u=1-t;
+    LOP.x=u*u*x0+2*u*t*q.cx+t*t*x1;LOP.y=u*u*y0+2*u*t*q.cy+t*t*y1;LOP.s=s0+(s1-s0)*t+.45*Math.sin(Math.PI*t);lopPut();
+    if(t<1)requestAnimationFrame(step);else cb&&cb()};requestAnimationFrame(step)}
+function lopShoot(a){const g=gen;LOP.busy=true;lopPreview(null);hush();sfx('hop');
+  lopJump(a.x,a.y,a.hit>=0?.8:1,620,()=>{const bowl=a.hit>=0?$('lop').querySelectorAll('.skal')[a.hit]:null;
+    if(a.hit>=0&&LOP.bowls[a.hit]===LOP.t){const it=LOP.t;sfx('plop');bowl.classList.remove('glow');bowl.classList.add('hop');
+      setTimeout(()=>{if(g!==gen)return;sound(it);setTimeout(()=>{if(g===gen)say('Ja! '+praise(it),()=>{if(g===gen)addStar(()=>setTimeout(()=>{if(g===gen)newLop()},400))})},Math.min(sndLen(it),2)*1000)},250);return}
+    LOP.miss++;sfx('boing');
+    const back=()=>{if(g!==gen)return;lopJump(LOP.fx,LOP.fy,1,480,()=>{if(g!==gen)return;LOP.busy=false;
+      if(LOP.miss>=2&&ST.lh!==0)document.querySelectorAll('#lop .skal')[LOP.bowls.indexOf(LOP.t)].classList.add('glow')})};
+    if(bowl){const it=LOP.bowls[a.hit];bowl.classList.remove('wig');void bowl.offsetWidth;bowl.classList.add('wig');
+      say(praise(it),()=>{if(g===gen)setTimeout(()=>{if(g===gen)lopAsk()},200)});setTimeout(back,700)}
+    else setTimeout(back,350)})}
+{let st=null;const el=$('lop');
+ el.addEventListener('pointerdown',e=>{if(!LOP||LOP.busy||!e.isPrimary)return;st={x:e.clientX,y:e.clientY,t:Date.now()};try{el.setPointerCapture(e.pointerId)}catch(_){}});
+ el.addEventListener('pointermove',e=>{if(!st||!LOP||LOP.busy)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;lopPreview(Math.hypot(dx,dy)>14?lopAim(dx,dy):null)});
+ const up=(e,cancel)=>{if(!st||!LOP)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;st=null;lopPreview(null);if(LOP.busy||cancel)return;
+   if(Math.hypot(dx,dy)<=14){const w=$('loppe').firstChild;w.classList.remove('wig');void w.offsetWidth;w.classList.add('wig');lopAsk();return}
+   lopShoot(lopAim(dx,dy))};
+ el.addEventListener('pointerup',e=>up(e));el.addEventListener('pointercancel',e=>up(e,true))}
+$('homeLop').innerHTML=`<div style="transform:translate(10%,-14%) scale(.6)"><div class="skal" style="position:static;width:100%;height:100%;box-sizing:border-box">${svg('hund')}</div></div><div style="transform:translate(-18%,22%) scale(.42)"><div class="loppe" style="position:static;width:100%;height:100%;box-sizing:border-box;background:#e8453c"><div class="in">${svg('hund')}</div></div></div>`;
 
 /* ---------- Farvelæg ---------- */
 // Figurerne er tegnet som flader med sort kontur (klasse o). Hver kontur-flade kan farves med ét tryk.

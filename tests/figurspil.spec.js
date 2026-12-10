@@ -360,8 +360,8 @@ test('stemme: spillet bruger den indtalte stemme, og alle sætninger har en lydf
   await H.open(page);
   const r = await page.evaluate(async () => {
     const cap = s => s[0].toUpperCase() + s.slice(1), pr = i => SIG[i.id] || (i.ord ? `${cap(i.be)} siger ${i.ord}!` : `Det er ${i.ub}!`);
-    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Turkis', 'Lyseblå', 'Grå', 'Sort', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Kan du finde to ens?', 'Jul',
-      ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i)])];
+    const need = ['Hvem siger sådan?', 'Hvad lyder sådan?', 'Godt klaret!', 'Hvem siger?', 'Puslespil', 'Dyr på gården', 'Vilde dyr', 'Biler, tog og fly', 'Musik', 'Det hele', 'Saml billedet', 'Farvelæg', 'Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun', 'Turkis', 'Lyseblå', 'Grå', 'Sort', 'Viskelæder', 'Sikke flotte farver!', 'Huskespil', 'Kan du finde to ens?', 'Jul', 'Loppespil',
+      ...ITEMS.flatMap(i => [pr(i), 'Ja! ' + pr(i), 'Hvor er ' + i.be + '?'])];
     const mangler = need.filter(t => !VOX[t]);
     const st = await Promise.all(Object.values(VOX).map(h => fetch('stemme/' + h + '.mp3', { method: 'HEAD' }).then(x => x.status)));
     return { mangler, fejl: st.filter(s => s !== 200).length };
@@ -462,13 +462,13 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
 for (const [w, h] of [[320, 480], [360, 560], [375, 553], [412, 780], [640, 300], [1024, 700]]) {
   test.describe(`forside ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
-    test('forside: alle fem spil-knapper kan ses hele på skærmen', async ({ page }) => {
+    test('forside: alle seks spil-knapper kan ses hele på skærmen', async ({ page }) => {
       await page.goto('/figurspil/');
       const r = await page.evaluate(() => [...document.querySelectorAll('#home .big')].map(e => {
         const b = e.getBoundingClientRect(), q = e.querySelector('.pic').getBoundingClientRect();
         return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, pw: q.width, ph: q.height };
       }));
-      expect(r.length).toBe(5);
+      expect(r.length).toBe(6);
       for (const x of r) {
         expect(x.top).toBeGreaterThanOrEqual(0);
         expect(x.bottom).toBeLessThanOrEqual(h);
@@ -875,8 +875,12 @@ test('Jul: kun julefigurer i Jul, og "Det hele" har ingen julefigurer', async ({
 async function memSolve(page) {
   const pairs = memPairsOf(await memState(page));
   for (const [a, b] of pairs) {
-    await memTap(page, a); await H.sleep(150); await memTap(page, b);
-    await expect.poll(async () => (await memState(page))[b].done, { timeout: 8000 }).toBe(true);
+    // spillet ignorerer tryk, mens det roser det forrige par – prøv igen, til parret er fundet
+    for (let k = 0; k < 6 && !(await memState(page))[b].done; k++) {
+      await memTap(page, a); await H.sleep(150); await memTap(page, b);
+      await expect.poll(async () => (await memState(page))[b].done, { timeout: 4000 }).toBe(true).catch(() => {});
+    }
+    expect((await memState(page))[b].done).toBe(true);
     await H.sleep(2600);
   }
   return pairs.length;
@@ -923,3 +927,138 @@ test('Farvelæg: tykke streger (snabel, hale, arme) kan farves – et tryk farve
   expect(col).toBe('rgb(59, 125, 216)');
   expect(errors).toEqual([]);
 });
+
+
+// ---------- Loppespil ----------
+async function startLop(page, cat) {
+  await page.getByRole('button', { name: 'Loppespil' }).tap();
+  await page.getByRole('button', { name: H.CATS[cat] }).tap();
+  await expect(page.locator('#loppe')).toBeAttached();
+  await H.sleep(300);
+}
+const center = r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+// loppens og skålenes midtpunkter og figurer
+const lopState = page => page.evaluate(() => {
+  const c = e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width }; };
+  const l = document.getElementById('loppe'), f = document.getElementById('lop').getBoundingClientRect();
+  return { id: l.dataset.id, f: c(l), field: { x: f.x, y: f.y, w: f.width, h: f.height },
+    bowls: [...document.querySelectorAll('#lop .skal')].map(b => ({ id: b.dataset.id, ...c(b), glow: b.classList.contains('glow') })) };
+});
+// lige træk med én finger (rigtige touch-hændelser)
+async function swipe(page, a, b, steps = 10) {
+  const c = await H.cdp(page);
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+  for (let s = 1; s <= steps; s++) { const t = s / steps;
+    await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, id: 1 }] }); await H.sleep(16); }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+// træk tilbage og slip, så loppen lander præcis på punktet p (+ forskydning)
+async function sling(page, st, p, off = { x: 0, y: 0 }) {
+  const t = { x: p.x + off.x, y: p.y + off.y };
+  await swipe(page, st.f, { x: st.f.x - (t.x - st.f.x) / 3.2, y: st.f.y - (t.y - st.f.y) / 3.2 });
+}
+async function waitHome(page, st) {   // loppen er tilbage på sin plads
+  await expect.poll(async () => { const s = await lopState(page); return Math.hypot(s.f.x - st.f.x, s.f.y - st.f.y) < 2; }, { timeout: 8000 }).toBe(true);
+  await H.sleep(150);
+}
+
+test('Loppespil: loppen spørger "Hvor er …?", rigtig skål giver lyd, ros, stjerne og en ny loppe', async ({ page }) => {
+  const errors = await H.open(page);
+  await startLop(page, 'gaard');
+  let st = await lopState(page);
+  expect(st.bowls.length).toBe(2);
+  expect(st.bowls.map(b => b.id)).toContain(st.id);
+  const be = await page.evaluate(id => ITEMS.find(i => i.id === id).be, st.id);
+  await expect.poll(async () => (await H.log(page)).some(e => e.k === 'say' && e.text === `Hvor er ${be}?`), { timeout: 8000 }).toBe(true);
+  const m = await H.mark(page);
+  await sling(page, st, st.bowls.find(b => b.id === st.id));
+  await expect.poll(() => H.stars(page), { timeout: 10000 }).toBe(1);
+  const s = await H.since(page, m);
+  expect(H.identify(s)).toBe(st.id);                                        // figurens lyd
+  expect(s.some(e => e.k === 'say' && /^Ja! /.test(e.text))).toBe(true);
+  await expect.poll(async () => { const n = await lopState(page); return n.id !== st.id || n.bowls.map(b => b.id).join() !== st.bowls.map(b => b.id).join(); }, { timeout: 8000 }).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('Loppespil: forkert skål siger hvad den er, loppen hopper tilbage, og efter to forsøg lyser den rigtige skål', async ({ page }) => {
+  const errors = await H.open(page);
+  await startLop(page, 'vild');
+  const st = await lopState(page);
+  const wrong = st.bowls.find(b => b.id !== st.id);
+  const tbe = await page.evaluate(id => ITEMS.find(i => i.id === id).be, st.id);
+  await H.sleep(1500);
+  const m = await H.mark(page);
+  await sling(page, st, wrong);
+  await expect.poll(async () => (await H.since(page, m)).filter(e => e.k === 'say').map(e => e.text).join('|'), { timeout: 10000 })
+    .toMatch(new RegExp(`\\|Hvor er ${tbe}\\?`));
+  await waitHome(page, st);
+  expect(await H.stars(page)).toBe(0);
+  expect((await lopState(page)).bowls.some(b => b.glow)).toBe(false);
+  // forbi alle skåle: loppen triller tilbage
+  await swipe(page, st.f, { x: st.f.x + 3, y: st.f.y + 30 });          // kort træk tilbage = kort skud
+  await expect.poll(async () => (await lopState(page)).bowls.find(b => b.id === st.id).glow, { timeout: 8000 }).toBe(true);
+  const s2 = await lopState(page);
+  expect(s2.bowls.filter(b => b.glow).length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('Loppespil: man kan også stryge mod skålen, og hjælpen trækker et næsten-ramt skud ind (uden hjælp tæller det ikke)', async ({ page }) => {
+  const errors = await H.open(page);
+  await startLop(page, 'gaard');
+  let st = await lopState(page);
+  let t = st.bowls.find(b => b.id === st.id);
+  // kort stryg i retning af skålen
+  const d = Math.hypot(t.x - st.f.x, t.y - st.f.y);
+  await swipe(page, st.f, { x: st.f.x + (t.x - st.f.x) / d * 90, y: st.f.y + (t.y - st.f.y) / d * 90 });
+  await expect.poll(() => H.stars(page), { timeout: 10000 }).toBe(1);
+  // næsten ramt (lidt ved siden af kanten) med hjælp: tæller
+  await H.sleep(2500);
+  st = await lopState(page); t = st.bowls.find(b => b.id === st.id);
+  await sling(page, st, t, { x: 0, y: t.w * .7 });
+  await expect.poll(() => H.stars(page), { timeout: 10000 }).toBe(2);
+  // uden hjælp: samme skud er forbi
+  await page.locator('[data-back]:visible').first().tap();
+  await page.locator('[data-back]:visible').first().tap();
+  await H.setOpt(page, 'lh', 0);
+  await startLop(page, 'gaard');
+  st = await lopState(page); t = st.bowls.find(b => b.id === st.id);
+  await sling(page, st, t, { x: 0, y: t.w * .7 });
+  await H.sleep(1800);
+  await waitHome(page, st);
+  expect(await H.stars(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('Loppespil: 2, 3 og 4 skåle efterhånden, og forældremenuen kan vælge antal', async ({ page }) => {
+  await H.open(page);
+  await H.setOpt(page, 'lb', 4);
+  await startLop(page, 'musik');
+  expect((await lopState(page)).bowls.length).toBe(4);
+  await page.locator('[data-back]:visible').first().tap();
+  await page.locator('[data-back]:visible').first().tap();
+  await H.setOpt(page, 'lb', 3);
+  await startLop(page, 'trafik');
+  expect((await lopState(page)).bowls.length).toBe(3);
+});
+
+for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
+  test.describe(`Loppespil ${name}`, () => {
+    test.use({ viewport: vp });
+    test('Loppespil med 4 skåle: alt ses på skærmen, intet overlapper, og loppen er ikke oven på en skål', async ({ page }) => {
+      await H.open(page);
+      await H.setOpt(page, 'lb', 4);
+      await page.getByRole('button', { name: 'Loppespil' }).click();
+      await page.getByRole('button', { name: H.CATS.alle }).click();
+      await H.sleep(400);
+      const st = await lopState(page), F = st.field;
+      const all = [...st.bowls, { ...st.f, flea: true }];
+      for (const b of all) {
+        expect(b.x - b.w / 2).toBeGreaterThanOrEqual(F.x - 1); expect(b.x + b.w / 2).toBeLessThanOrEqual(F.x + F.w + 1);
+        expect(b.y - b.w / 2).toBeGreaterThanOrEqual(F.y - 1); expect(b.y + b.w / 2).toBeLessThanOrEqual(F.y + F.h + 1);
+      }
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
+        expect(Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y)).toBeGreaterThan((all[i].w + all[j].w) / 2);
+      expect(Math.min(...st.bowls.map(b => b.w))).toBeGreaterThan(Math.min(vp.width, vp.height) * .2);
+    });
+  });
+}
