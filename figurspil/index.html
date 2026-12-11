@@ -1026,9 +1026,9 @@ function lopPut(){const lp=$('loppe');if(lp)lp.style.transform=`translate(${LOP.
 function lopAim(dx,dy){const W=$('lop').clientWidth,H=$('lop').clientHeight,k=dx*LOP.ux+dy*LOP.uy>0?2.4:-3.2;
   let x=LOP.fx+dx*k,y=LOP.fy+dy*k;x=Math.max(10,Math.min(W-10,x));y=Math.max(10,Math.min(H-10,y));
   const R=LOP.R,d=LOP.pos.map(([bx,by])=>Math.hypot(bx-x,by-y));let hit=-1,m=Math.min(...d);
-  if(ST.lh!==0){if(m<R*1.9)hit=d.indexOf(m);
-    else{const a=Math.atan2(y-LOP.fy,x-LOP.fx),len=Math.hypot(x-LOP.fx,y-LOP.fy);let bd=1e9;   // skåle i skuddets retning: den der ligger nærmest landingsstedet
-      LOP.pos.forEach(([bx,by],i)=>{const b=Math.atan2(by-LOP.fy,bx-LOP.fx),da=Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)));if(da<.33&&len>.3*Math.hypot(bx-LOP.fx,by-LOP.fy)&&d[i]<bd){bd=d[i];hit=i}})}}
+  if(ST.lh!==0){if(m<R*1.35)hit=d.indexOf(m);
+    else{const a=Math.atan2(y-LOP.fy,x-LOP.fx),len=Math.hypot(x-LOP.fx,y-LOP.fy);let bd=1e9;   // lige i retning af en skål og næsten langt nok (eller lidt for langt): den tæller
+      LOP.pos.forEach(([bx,by],i)=>{const b=Math.atan2(by-LOP.fy,bx-LOP.fx),da=Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)));const bl=Math.hypot(bx-LOP.fx,by-LOP.fy);if(da<.16&&len>.75*bl&&len<1.3*bl&&d[i]<bd){bd=d[i];hit=i}})}}
   else if(m<R*.95)hit=d.indexOf(m);
   if(hit>=0)[x,y]=LOP.pos[hit];return{x,y,hit}}
 function lopArc(x0,y0,x1,y1){const h=Math.min($('lop').clientHeight*.35,40+Math.hypot(x1-x0,y1-y0)*.35);return{h,cx:(x0+x1)/2,cy:(y0+y1)/2-2*h}}
