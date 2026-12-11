@@ -1009,12 +1009,12 @@ test('Loppespil: man kan også stryge mod skålen, og hjælpen trækker et næst
   let t = st.bowls.find(b => b.id === st.id);
   // kort stryg i retning af skålen
   const d = Math.hypot(t.x - st.f.x, t.y - st.f.y);
-  await swipe(page, st.f, { x: st.f.x + (t.x - st.f.x) / d * 90, y: st.f.y + (t.y - st.f.y) / d * 90 });
+  await swipe(page, st.f, { x: st.f.x + (t.x - st.f.x) / 2.4 * .85, y: st.f.y + (t.y - st.f.y) / 2.4 * .85 });   // lidt for kort
   await expect.poll(() => H.stars(page), { timeout: 10000 }).toBe(1);
   // næsten ramt (lidt ved siden af kanten) med hjælp: tæller
   await H.sleep(2500);
   st = await lopState(page); t = st.bowls.find(b => b.id === st.id);
-  await sling(page, st, t, { x: 0, y: t.w * .7 });
+  await sling(page, st, t, { x: 0, y: t.w * .6 });
   await expect.poll(() => H.stars(page), { timeout: 10000 }).toBe(2);
   // uden hjælp: samme skud er forbi
   await page.locator('[data-back]:visible').first().tap();
@@ -1022,9 +1022,24 @@ test('Loppespil: man kan også stryge mod skålen, og hjælpen trækker et næst
   await H.setOpt(page, 'lh', 0);
   await startLop(page, 'gaard');
   st = await lopState(page); t = st.bowls.find(b => b.id === st.id);
-  await sling(page, st, t, { x: 0, y: t.w * .7 });
+  await sling(page, st, t, { x: 0, y: t.w * .6 });
   await H.sleep(1800);
   await waitHome(page, st);
+  expect(await H.stars(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('Loppespil: også med hjælp kan man skyde forbi – et skud godt ved siden af alle skåle tæller ikke', async ({ page }) => {
+  const errors = await H.open(page);
+  await startLop(page, 'gaard');
+  for (const k of [0, 1]) {
+    const st = await lopState(page), t = st.bowls.find(b => b.id === st.id);
+    // langt ud til siden af skålen, i højde med den
+    const side = t.x > st.field.x + st.field.w / 2 ? 1 : -1;   // udad, væk fra de andre skåle
+    await sling(page, st, { x: t.x + side * t.w * 1.3, y: t.y + t.w * .9 });
+    await H.sleep(1500);
+    await waitHome(page, st);
+  }
   expect(await H.stars(page)).toBe(0);
   expect(errors).toEqual([]);
 });
