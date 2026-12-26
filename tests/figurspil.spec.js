@@ -1080,41 +1080,55 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
 }
 
 
-test('Farvelæg: baggrunden kan males i flere farver uden at male figuren, tæller ikke for at blive færdig og kommer med i galleriet', async ({ page }) => {
+test('Farvelæg: baggrunden kan males, og farverne blandes som maling (gul på blå = grøn, rød på blå = lilla, rød på gul = orange) uden at male figuren', async ({ page }) => {
   const errors = await H.open(page);
   await page.evaluate(() => localStorage.removeItem('figurspil-galleri'));
   await startFar(page, 'gaard');
   const c = await H.cdp(page), regs = await farRegions(page), pb = await page.locator('#fpaper').boundingBox();
-  const bgStrokes = () => page.evaluate(() => [...document.querySelectorAll('#fpaper g[data-r] > path')]
-    .filter(e => { const g = e.parentNode; return g.previousElementSibling && g.previousElementSibling.classList.contains('fbg'); }).map(e => e.getAttribute('stroke')));
-  // to farver på baggrunden, langs kanten (uden for figuren)
-  await farTapSwatch(page, 'Blå');
-  await H.touchDrag(c, { x: pb.x + 18, y: pb.y + 22 }, { x: pb.x + pb.width - 18, y: pb.y + 22 });
-  await farTapSwatch(page, 'Grøn');
-  await H.touchDrag(c, { x: pb.x + 18, y: pb.y + pb.height - 22 }, { x: pb.x + pb.width - 18, y: pb.y + pb.height - 22 });
-  // et strøg tværs over tegningen, der starter på baggrunden, maler ikke figuren
-  await farTapSwatch(page, 'Rød');
-  await H.touchDrag(c, { x: pb.x + 12, y: pb.y + pb.height / 2 }, { x: pb.x + pb.width - 12, y: pb.y + pb.height / 2 });
+  const X = f => pb.x + pb.width * f, Y = f => pb.y + pb.height * f;
+  const line = async (col, a, b, y) => { await farTapSwatch(page, col); await swipeLine(c, { x: X(a), y: Y(y) }, { x: X(b), y: Y(y) }); };
+  // baggrundens farve et sted (i papirets brøkdele)
+  const px = (fx, fy) => page.evaluate(([fx, fy]) => { const cv = document.querySelector('#fpaper .fbgc');
+    return [...cv.getContext('2d').getImageData(Math.round(cv.width * fx), Math.round(cv.height * fy), 1, 1).data]; }, [fx, fy]);
+  await line('Blå', .04, .96, .07);
+  await line('Gul', .04, .45, .07);
+  await line('Rød', .6, .96, .07);
+  await line('Gul', .04, .96, .93);
+  await line('Rød', .6, .96, .93);
+  await line('Lilla', .04, .96, .5);                     // tværs over figuren
   await H.sleep(300);
-  const st = await bgStrokes();
-  expect(st).toEqual(expect.arrayContaining(['#3b7dd8', '#5cbf4a', '#e8453c']));
+  const [gron, lilla, orange, gul] = [await px(.2, .07), await px(.85, .07), await px(.85, .93), await px(.08, .93)];
+  expect(gron[1]).toBeGreaterThan(gron[0] + 30); expect(gron[1]).toBeGreaterThan(gron[2] + 30);          // grøn
+  expect(lilla[0]).toBeGreaterThan(lilla[1] + 15); expect(lilla[2]).toBeGreaterThan(lilla[1] + 15);       // lilla
+  expect(orange[0]).toBeGreaterThan(200); expect(orange[1]).toBeGreaterThan(70); expect(orange[1]).toBeLessThan(170); expect(orange[2]).toBeLessThan(110);
+  expect(gul).toEqual([255, 217, 59, 255]);                // på hvidt papir: penslens farve
+  // figuren er stadig hvid
   expect(Object.values(await farFills(page)).every(f => f === '#fff')).toBe(true);
+  // fortryd tager det sidste strøg; viskelæderet giver hvidt papir igen
+  await page.locator('#fundo').tap(); await H.sleep(200);
+  await farTapSwatch(page, 'Viskelæder'); await swipeLine(c, { x: X(.04), y: Y(.93) }, { x: X(.3), y: Y(.93) }); await H.sleep(200);
+  expect((await px(.08, .93))[3]).toBe(0);
   // baggrunden alene giver ingen stjerne
-  await H.sleep(800);
+  await H.sleep(600);
   expect(await H.stars(page)).toBe(0);
   // når figuren er farvet, er tegningen færdig – også selvom baggrunden ikke er helt malet
   const names = ['Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun'];
   for (const r of regs) { await farTapSwatch(page, names[r % 8]); await farPaintRegion(page, c, r); }
   await expect.poll(() => H.stars(page), { timeout: 15000 }).toBe(1);
-  // et nyt strøg på baggrunden bagefter kommer også med i galleriet
-  await farTapSwatch(page, 'Lilla');
-  await H.touchDrag(c, { x: pb.x + 18, y: pb.y + 40 }, { x: pb.x + pb.width / 2, y: pb.y + 40 });
+  // baggrunden kommer med i galleriet
+  await line('Grøn', .04, .5, .3);
   await H.sleep(300);
   const gal = await page.evaluate(() => JSON.parse(localStorage.getItem('figurspil-galleri')));
   expect(gal.length).toBe(1);
-  expect(gal[0].b.map(x => x[0])).toEqual(expect.arrayContaining(['#3b7dd8', '#5cbf4a', '#e8453c', '#9b5bd6']));
+  expect(gal[0].b.u).toMatch(/^data:image\/jpeg/);
   await page.locator('#galBtn').tap();
-  const th = await page.evaluate(() => [...document.querySelectorAll('.gthumb g[data-r] > path')].map(e => e.getAttribute('stroke')));
-  expect(th).toEqual(expect.arrayContaining(['#3b7dd8', '#5cbf4a', '#9b5bd6']));
+  await expect(page.locator('.gthumb image')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+// lige træk med én finger
+async function swipeLine(c, a, b, steps = 12) {
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+  for (let s = 1; s <= steps; s++) { const t = s / steps;
+    await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, id: 1 }] }); await H.sleep(16); }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await H.sleep(60);
+}

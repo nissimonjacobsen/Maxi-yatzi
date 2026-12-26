@@ -130,7 +130,8 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
 .fwrap{flex:1;min-height:0;display:flex;gap:10px;padding:0 12px 14px}
 .fstage{flex:1;min-width:0;min-height:0;position:relative;display:grid;place-items:center}
 .fpaper{background:#fff;border:5px solid var(--ink);border-radius:28px;box-shadow:0 7px 0 var(--ink);padding:3%;position:relative;touch-action:none;overflow:hidden}
-.fpaper svg{width:100%;height:100%;display:block;overflow:visible}
+.fpaper svg{width:100%;height:100%;display:block;overflow:visible;position:relative}
+.fbgc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .fpaper [data-r]{transition:fill .18s}
 .ripple{transform-box:fill-box;transform-origin:center;animation:ripple .45s ease-out forwards;pointer-events:none}
 @keyframes ripple{from{transform:scale(.1);opacity:.75}to{transform:scale(1);opacity:0}}
@@ -255,10 +256,36 @@ svg.fig{width:100%;height:100%;overflow:visible;display:block}
  CC0 (frit): ko – JosephSardin · hund – ivolipa · får – mikewest · hest – foxen10 · hane – poorenglishjuggler · and – DrMaysta · elefant – vataaa · løve – felix.blume · abe, mus, cykelklokke – AntumDeluge · ugle – Anthousai · frø – kayceemixer · pingvin – Bidone · bilhorn – 15HPanska_Ruttner_Jan · helikopter – Thomas Ryder Payne · klaver – Scott Joplin &amp; Tim Starling.<br>
  <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>: kat – blimp66 · gris – yottasounds · togfløjte – Daniel Simion · fly – jakobthiesen.<br>
   Nye lyde fra <a href="https://freesound.org" target="_blank" rel="noopener">freesound.org</a> (bjørn: U.S. Fish &amp; Wildlife Service via AntumMT/mod-sounds), forkortet og tilpasset: CC0 (frit): kylling – TheKingOfGeeks360, ged – saha213131, æsel – felix.blume, kalkun – JarredGibb, due – squashy555, krage – nigelcoop, bi – TheKingOfGeeks360, bjørn – U.S. Fish & Wildlife Service, ulv – killyourpepe, slange – schreibsel, papegøje – loganzsound, sæl – felix.blume, måge – genghisattenborough, motorcykel – egomassive, lastbil – mcpable, raket – Zovex og reg7783, gravko – Bon_Vivant_Pictures, fløjte – neild101, harmonika – Fupicat, bækken – Matias.Reccius, tamburin – HUMANOISEMAKER, triangel – PanPiper5, harpe – oggraphics, julemand – canucklovingbrit, kaneklokker – Zott820, julegave – GrayJoy, drillenisse – martian · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: gøg – Benboncan, traktor – soundmary, politibil – Easzy, bus – bone666138, violin – TheFlyFishingFilmmaker, pejs – dobroide, støvler i sne – tim.kahn · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>: gås – Glaneur de sons.<br>
- Tromme, guitar, xylofon, trompet, klokke, rasleæg, brandbil og skib er lavet med kode, og spilledåsen spiller "Glade jul" (Franz Gruber, 1818) med kode. Figurerne er tegnet til spillet.</div>
+ Tromme, guitar, xylofon, trompet, klokke, rasleæg, brandbil og skib er lavet med kode, og spilledåsen spiller "Glade jul" (Franz Gruber, 1818) med kode. Farverne på baggrunden i Farvelæg blandes med <a href="https://github.com/rvanwijnen/spectral.js" target="_blank" rel="noopener">spectral.js</a> (Ronald van Wijnen, MIT). Figurerne er tegnet til spillet.</div>
  <button class="close" id="pclose">Luk</button>
 </div></div>
 
+<script>
+/* spectral.js 3.0.0 (https://github.com/rvanwijnen/spectral.js) – blander farver som rigtig maling (Kubelka-Munk).
+MIT License
+
+Copyright (c) 2025 Ronald van Wijnen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).spectral={})}(this,(function(t){class e{constructor(...t){1===t.length&&("string"==typeof t[0]&&(this.sRGB=G(t[0]).slice(0,3),this.lRGB=l(this.sRGB),this.R=R(this.lRGB),this.XYZ=g(this.R)),Array.isArray(t[0])&&(38===t[0].length?(this.R=t[0],this.XYZ=g(this.R),this.lRGB=u(this.XYZ),this.sRGB=o(this.lRGB)):(this.sRGB=t[0],this.lRGB=l(this.sRGB),this.R=R(this.lRGB),this.XYZ=g(this.R))))}get OKLab(){return this._OKLab??=c(this.XYZ)}get OKLCh(){return this._OKLCh??=M(this.OKLab)}get KS(){return this._KS??=this.R.map((t=>i(t)))}get luminance(){return this._luminance??=Math.max(Number.EPSILON,this.XYZ[1])}get tintingStrength(){return this._tintingStrength??=1}set tintingStrength(t){this._tintingStrength=t}inGamut=({epsilon:t=0}={})=>r(this.lRGB,t);toGamut=({method:t="map"}={})=>{switch(t.toLowerCase()){case"clip":return new e(this.sRGB.map((t=>B.clamp(t,0,255))));case"map":return a(this);default:throw new TypeError(`Unknown method: '${t}'`)}};toString=({format:t="hex",method:e="map"}={})=>{let r;if(this.inGamut())r=this.sRGB;else switch(e.toLowerCase()){case"clip":r=this.sRGB.map((t=>B.clamp(t,0,255)));break;case"map":r=a(this).sRGB;break;default:throw new TypeError(`Unknown method: '${e}'`)}switch(t.toLowerCase()){case"hex":return`#${r.map((t=>t.toString(16).padStart(2,"0"))).join("").toUpperCase()}`;case"rgb":return`rgb(${r.join(", ")})`;default:throw new TypeError(`Unknown format: '${t}'`)}}}const r=(t,{epsilon:e=0}={})=>t.every((t=>t>=-e&&t<=1+e)),n=(t,e)=>{let[r,n,a]=t,[i,s,h]=e;return((r-i)**2+(n-s)**2+(a-h)**2)**.5},a=(t,{jnd:a=.03,e:i=1e-4}={})=>{let s=t.OKLCh[0];if(s>=1)return new e([255,255,255]);if(s<=0)return new e([0,0,0]);if(r(t.lRGB))return t;let h=t.OKLCh[2],l=0,c=t.OKLCh[1],M=!0,g=t.lRGB,R=m(g.map((t=>B.clamp(t)))),G=n(R,m(g));if(G<a)return new e(o(u(p(R))));for(;c-l>i;){const t=(l+c)/2;let e=f([s,t,h]),o=p(e);if(g=u(o),M&&r(g))l=t;else if(R=m(g.map((t=>B.clamp(t)))),G=n(R,e),G<a){if(a-G<i)break;M=!1,l=t}else c=t}return new e(o(u(p(R))))},i=t=>(1-t)**2/(2*t),s=t=>1+t-(t**2+2*t)**.5,h=(...t)=>{let r=new Array(38);for(let e=0;e<38;e++){let n=0,a=0;for(let[r,i]of t){let t=i**2*r.tintingStrength**2*r.luminance;a+=t,n+=r.KS[e]*t}r[e]=s(n/a)}return new e(r)},l=t=>t.map((t=>(t=>t>.04045?((t+.055)/1.055)**2.4:t/12.92)(t/255))),o=t=>t.map((t=>Math.round(255*(t=>t>.0031308?1.055*t**(1/2.4)-.055:12.92*t)(t)))),u=t=>B.mulMatVec(w.XYZ_RGB,t),m=t=>c((t=>B.mulMatVec(w.RGB_XYZ,t))(t)),c=t=>{let e=B.mulMatVec(w.XYZ_LMS,t).map((t=>Math.cbrt(t)));return B.mulMatVec(w.LMS_LAB,e)},p=t=>{let e=B.mulMatVec(w.LAB_LMS,t).map((t=>t**3));return B.mulMatVec(w.LMS_XYZ,e)},M=t=>{let[e,r,n]=t;const a=(r*r+n*n)**.5,i=180*Math.atan2(n,r)/Math.PI;return[e,a,i>=0?i:i+360]},f=t=>{let[e,r,n]=t;return[e,r*Math.cos(n*Math.PI/180),r*Math.sin(n*Math.PI/180)]},g=t=>B.mulMatVec(d.CMF,t),R=t=>{let e=Math.min(...t);t=[t[0]-e,t[1]-e,t[2]-e];let r=Math.min(t[1],t[2]),n=Math.min(t[0],t[2]),a=Math.min(t[0],t[1]),i=Math.max(0,Math.min(t[0]-t[2],t[0]-t[1])),s=Math.max(0,Math.min(t[1]-t[2],t[1]-t[0])),h=Math.max(0,Math.min(t[2]-t[1],t[2]-t[0]));const l=new Array(38);for(let t=0;t<38;t++)l[t]=Math.max(Number.EPSILON,e*L.W[t]+r*L.C[t]+n*L.M[t]+a*L.Y[t]+i*L.R[t]+s*L.G[t]+h*L.B[t]);return l},B={lerp:(t,e,r)=>t+(e-t)*r,clamp:(t,e=0,r=1)=>Math.min(Math.max(t,e),r),dot:(t,e)=>t.reduce(((t,r,n)=>t+r*e[n]),0),mulMatVec:(t,e)=>t.map((t=>B.dot(t,e)))},G=t=>"#"===t[0]?(t=4===t.length?t.replace(/./g,(t=>t+t)).slice(1):t.slice(1),[parseInt(t.substring(0,2),16),parseInt(t.substring(2,4),16),parseInt(t.substring(4,6),16),8===t.length?parseInt(t.substring(6,8),16)/255:1]):t.startsWith("rgb")?t.slice(t.indexOf("(")+1,-1).split(",").map(((t,e)=>e<3&&t.includes("%")?Math.round(2.55*parseFloat(t)):parseFloat(t))):NaN,L=Object.freeze({W:[1.00116072718764,1.00116065159728,1.00116031922747,1.00115867270789,1.00115259844552,1.00113252528998,1.00108500663327,1.00099687889453,1.00086525152274,1.0006962900094,1.00050496114888,1.00030808187992,1.00011966602013,.999952765968407,.999821836899297,.999738609557593,.999709551639612,.999731930210627,.999799436346195,.999900330316671,1.00002040652611,1.00014478793658,1.00025997903412,1.00035579697089,1.00042753780269,1.00047623344888,1.00050720967508,1.00052519156373,1.00053509606896,1.00054022097482,1.00054272816784,1.00054389569087,1.00054448212151,1.00054476959992,1.00054489887762,1.00054496254689,1.00054498927058,1.000544996993],C:[.970585001322962,.970592498143425,.970625348729891,.970786806119017,.971368673228248,.973163230621252,.976740223158765,.981587605491377,.986280265652949,.989949147689134,.99249270153842,.994145680405256,.995183975033212,.995756750110818,.99591281828671,.995606157834528,.994597600961854,.99221571549237,.986236452783249,.967943337264541,.891285004244943,.536202477862053,.154108119001878,.0574575093228929,.0315349873107007,.0222633920086335,.0182022841492439,.016299055973264,.0153656239334613,.0149111568733976,.0146954339898235,.0145964146717719,.0145470156699655,.0145228771899495,.0145120341118965,.0145066940939832,.0145044507314479,.0145038009464639],M:[.990673557319988,.990671524961979,.990662582353421,.990618107644795,.99045148087871,.989871081400204,.98828660875964,.984290692797504,.973934905625306,.941817838460145,.817390326195156,.432472805065729,.13845397825887,.0537347216940033,.0292174996673231,.021313651750859,.0201349530181136,.0241323096280662,.0372236145223627,.0760506552706601,.205375471942399,.541268903460439,.815841685086486,.912817704123976,.946339830166962,.959927696331991,.966260595230312,.969325970058424,.970854536721399,.971605066528128,.971962769757392,.972127272274509,.972209417745812,.972249577678424,.972267621998742,.97227650946215,.972280243306874,.97228132482656],Y:[.0210523371789306,.0210564627517414,.0210746178695038,.0211649058448753,.0215027957272504,.0226738799041561,.0258235649693629,.0334879385639851,.0519069663740307,.100749014833473,.239129899706847,.534804312272748,.79780757864303,.911449894067384,.953797963004507,.971241615465429,.979303123807588,.983380119507575,.985461246567755,.986435046976605,.986738250670141,.986617882445032,.986277776758643,.985860592444056,.98547492767621,.985176934765558,.984971574014181,.984846303415712,.984775351811199,.984738066625265,.984719648311765,.984711023391939,.984706683300676,.984704554393091,.98470359630937,.984703124077552,.98470292561509,.984702868122795],R:[.0315605737777207,.0315520718330149,.0315148215513658,.0313318044982702,.0306729857725527,.0286480476989607,.0246450407045709,.0192960753663651,.0142066612220556,.0102942608878609,.0076191460521811,.005898041083542,.0048233247781713,.0042298748350633,.0040599171299341,.0043533695594676,.0053434425970201,.0076917201010463,.0135969795736536,.0316975442661115,.107861196355249,.463812603168704,.847055405272011,.943185409393918,.968862150696558,.978030667473603,.982043643854306,.983923623718707,.984845484154382,.985294275814596,.985507295219825,.985605071539837,.985653849933578,.985677685033883,.985688391806122,.985693664690031,.985695879848205,.985696521463762],G:[.0095560747554212,.0095581580120851,.0095673245444588,.0096129126297349,.0097837090401843,.010378622705871,.0120026452378567,.0160977721473922,.026706190223168,.0595555440185881,.186039826532826,.570579820116159,.861467768400292,.945879089767658,.970465486474305,.97841363028445,.979589031411224,.975533536908632,.962288755397813,.92312157451312,.793434018943111,.459270135902429,.185574103666303,.0881774959955372,.05436302287667,.0406288447060719,.034221520431697,.0311185790956966,.0295708898336134,.0288108739348928,.0284486271324597,.0282820301724731,.0281988376490237,.0281581655342037,.0281398910216386,.0281308901665811,.0281271086805816,.0281260133612096],B:[.979404752502014,.97940070684313,.979382903470261,.979294364945594,.97896301460857,.977814466694043,.974724321133836,.967198482343973,.949079657530575,.900850128940977,.76315044546224,.465922171649319,.201263280451005,.0877524413419623,.0457176793291679,.0284706050521843,.020527176756985,.0165302792310211,.0145135107212858,.0136003508637687,.0133604258769571,.013548894314568,.0139594356366992,.014443425575357,.0148854440621406,.0152254296999746,.0154592848180209,.0156018026485961,.0156824871281936,.0157248764360615,.0157458108784121,.0157556123350225,.0157605443964911,.0157629637515278,.0157640525629106,.015764589232951,.0157648147772649,.0157648801149616]}),d=Object.freeze({CMF:[[646919989576e-16,.0002194098998132,.0011205743509343,.0037666134117111,.011880553603799,.0232864424191771,.0345594181969747,.0372237901162006,.0324183761091486,.021233205609381,.0104909907685421,.0032958375797931,.0005070351633801,.0009486742057141,.0062737180998318,.0168646241897775,.028689649025981,.0426748124691731,.0562547481311377,.0694703972677158,.0830531516998291,.0861260963002257,.0904661376847769,.0850038650591277,.0709066691074488,.0506288916373645,.035473961885264,.0214682102597065,.0125164567619117,.0068045816390165,.0034645657946526,.0014976097506959,.000769700480928,.0004073680581315,.0001690104031614,952245150365e-16,490309872958e-16,199961492222e-16],[1844289444e-15,62053235865e-16,310096046799e-16,.0001047483849269,.0003536405299538,.0009514714056444,.0022822631748318,.004207329043473,.0066887983719014,.0098883960193565,.0152494514496311,.0214183109449723,.0334229301575068,.0513100134918512,.070402083939949,.0878387072603517,.0942490536184085,.0979566702718931,.0941521856862608,.0867810237486753,.0788565338632013,.0635267026203555,.05374141675682,.042646064357412,.0316173492792708,.020885205921391,.0138601101360152,.0081026402038399,.004630102258803,.0024913800051319,.0012593033677378,.000541646522168,.0002779528920067,.0001471080673854,610327472927e-16,343873229523e-16,177059860053e-16,7220974913e-15],[.000305017147638,.0010368066663574,.0053131363323992,.0179543925899536,.0570775815345485,.113651618936287,.17335872618355,.196206575558657,.186082370706296,.139950475383207,.0891745294268649,.0478962113517075,.0281456253957952,.0161376622950514,.0077591019215214,.0042961483736618,.0020055092122156,.0008614711098802,.0003690387177652,.0001914287288574,.0001495555858975,923109285104e-16,681349182337e-16,288263655696e-16,157671820553e-16,39406041027e-16,1584012587e-15,0,0,0,0,0,0,0,0,0,0,0]]}),w=Object.freeze({RGB_XYZ:[[.41239079926595934,.357584339383878,.1804807884018343],[.21263900587151027,.715168678767756,.07219231536073371],[.01933081871559182,.11919477979462598,.9505321522496607]],XYZ_RGB:[[3.2409699419045226,-1.537383177570094,-.4986107602930034],[-.9692436362808796,1.8759675015077202,.04155505740717559],[.05563007969699366,-.20397695888897652,1.0569715142428786]],XYZ_LMS:[[.819022437996703,.3619062600528904,-.1288737815209879],[.0329836539323885,.9292868615863434,.0361446663506424],[.0481771893596242,.2642395317527308,.6335478284694309]],LMS_XYZ:[[1.2268798758459243,-.5578149944602171,.2813910456659647],[-.0405757452148008,1.112286803280317,-.0717110580655164],[-.0763729366746601,-.4214933324022432,1.5869240198367816]],LMS_LAB:[[.210454268309314,.7936177747023054,-.0040720430116193],[1.9779985324311684,-2.42859224204858,.450593709617411],[.0259040424655478,.7827717124575296,-.8086757549230774]],LAB_LMS:[[1,.3963377773761749,.2158037573099136],[1,-.1055613458156586,-.0638541728258133],[1,-.0894841775298119,-1.2914855480194092]]});t.Color=e,t.mix=h,t.palette=(t,e,r)=>{let n=new Array(r);for(let a=0;a<r;a++)n[a]=h([t,r-1-a],[e,a]);return n},t.gradient=(t,...e)=>{let r=null,n=null;for(const[a,i]of e)i<=t&&(!r||i>r[1])&&(r=[a,i]),i>=t&&(!n||i<n[1])&&(n=[a,i]);if(!r)return n[0];if(!n)return r[0];if(r[1]===n[1])return r[0];const a=(t-r[1])/(n[1]-r[1]);return h([r[0],1-a],[n[0],a])}}));
+</script>
 <script>
 // Figurer tegnet til Figurspil. viewBox 0 0 200 200. Klasse o = sort kontur.
 const E=(x,y,s=1)=>`<ellipse cx="${x}" cy="${y}" rx="${6*s}" ry="${7.5*s}" fill="#222"/><circle cx="${x+2*s}" cy="${y-3*s}" r="${2.3*s}" fill="#fff"/>`;
@@ -1118,7 +1145,8 @@ function farBuild(id,c,cls='',b){const d=document.createElement('div');d.innerHT
   const sv=d.firstElementChild,all=sv.querySelectorAll('*'),R=regionsOf(id);
   const bg=document.createElementNS(NS,'rect');for(const [k,v] of [['x',-40],['y',-40],['width',280],['height',280],['fill',c[R.length]||'#fff'],['class','fbg']])bg.setAttribute(k,v);bg.dataset.r=R.length;
   const bgG=document.createElementNS(NS,'g');bgG.dataset.r=R.length;
-  for(const [col,p] of b||[]){const a=p.split(' '),e=document.createElementNS(NS,'path');
+  if(b&&b.u){const im=document.createElementNS(NS,'image');for(const [k,v] of [['href',b.u],['x',b.x],['y',b.y],['width',b.w],['height',b.h],['preserveAspectRatio','none']])im.setAttribute(k,v);bgG.appendChild(im)}
+  else for(const [col,p] of b||[]){const a=p.split(' '),e=document.createElementNS(NS,'path');
     for(const [k,v] of [['d','M'+a[0]+(a.length>1?'L'+a.slice(1).join('L'):'l0 .01')],['fill','none'],['stroke',col],['stroke-width',BGW*2],['stroke-linecap','round'],['stroke-linejoin','round']])e.setAttribute(k,v);bgG.appendChild(e)}
   sv.prepend(bg,bgG);
   for(const i of R.hide)if(all[i])all[i].style.display='none';
@@ -1136,14 +1164,14 @@ const GKEY='figurspil-galleri';
 const galLoad=()=>{try{return JSON.parse(localStorage.getItem(GKEY)||'[]')}catch(e){return[]}};
 const galSave=a=>{try{localStorage.setItem(GKEY,JSON.stringify(a.slice(0,60)))}catch(e){}};
 function farStore(){if(!FAR||!FAR.done)return;const a=galLoad(),i=a.findIndex(x=>x.k===FAR.key);if(i>=0)a.splice(i,1);
-  const b=[...FAR.pl[FAR.bg].g.children].filter(e=>e._pts).map(e=>[e._col,e._pts.map(p=>Math.round(p[0])+','+Math.round(p[1])).filter((q,j,A)=>!j||q!==A[j-1]).join(' ')]);
+  const b=bgSnap();
   a.unshift({k:FAR.key,id:FAR.it.id,c:FAR.c.slice(),b,t:Date.now()});galSave(a)}
 function newFar(){busy=false;const P=pool().filter(farOk);let it;for(let k=0;k<8;k++){it=P[rnd(P.length)];if(!FAR||it.id!==FAR.it.id)break}
   const nc=Math.min(ST.fc||12,12),sel=FAR&&FAR.sel<nc?FAR.sel:0;
   const nr=regionsOf(it.id).length;FAR={it,c:Array(nr+1).fill(null),bg:nr,hist:[],done:false,sel,key:Date.now()+'-'+rnd(1e6)};fP=null;
   const B=farBuild(it.id,FAR.c);$('fpaper').replaceChildren(B.sv);const sv=B.sv;FAR.els=B.els;
   FAR.pl=FAR.els.map((els,r)=>farLayer(sv,els,r));
-  FAR.els[nr]=[B.bg];FAR.pl[nr]={g:B.bgG,r:nr,pts:[],vp:[],cov:null,col:null,bg:1};
+  FAR.els[nr]=[B.bg];FAR.pl[nr]={g:B.bgG,r:nr,pts:[],vp:[],cov:null,col:null,bg:1};B.bg.setAttribute('fill-opacity',0);bgMake();
   sv.insertAdjacentHTML('beforeend','<g id="frip"></g>');
   $('fnext').classList.remove('pulse');drawTools();drawStars()}
 const ERASE='<svg viewBox="0 0 24 24"><path d="M4 15l9-9 6 6-7 7H7Z" fill="#ff8fc0" stroke="#2a2a2a" stroke-width="2" stroke-linejoin="round"/><path d="M8 11l6 6" stroke="#2a2a2a" stroke-width="2"/><path d="M12 19h8" stroke="#2a2a2a" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -1162,7 +1190,7 @@ function farLayout(){if(!FAR)return;const w=$('fwrap'),W=w.clientWidth-24,H=w.cl
   const {cols,sw,tw,th,S0}=best,t=$('ftools');t.style.setProperty('--sw',Math.max(36,sw)+'px');t.style.gridTemplateColumns=`repeat(${cols},${Math.max(36,sw)}px)`;
   // plads til den grønne pil ved siden af/under tegningen, hvis det ikke gør tegningen meget mindre
   const Sr=port?Math.min(W,H-th-10-78):Math.min(W-tw-10-78,H),S=Math.max(120,Math.floor(Math.max(Sr,S0*.88)-12)),pp=$('fpaper');
-  pp.style.width=S+'px';pp.style.height=S+'px'}
+  pp.style.width=S+'px';pp.style.height=S+'px';bgSize()}
 // Hver flade får sit eget malelag, der er klippet til fladens form: maling kan aldrig komme uden for stregerne.
 // Lag og klip ligger i fladens eget koordinatsystem; konturen tegnes igen oven på malingen.
 // Fladen har et net af målepunkter; når det meste er malet, fyldes fladen helt ud.
@@ -1188,14 +1216,54 @@ function visPts(pl){if(pl.vp)return pl.vp;const m=pl.g.getScreenCTM(),P=$('fpape
   pl.vp=pl.pts.filter(([x,y])=>{const q=new DOMPoint(x,y).matrixTransform(m),el=document.elementFromPoint(q.x,q.y),t=el&&el.closest('[data-r]');return t&&P.contains(t)&&+t.dataset.r===pl.r});
   if(pl.vp.length<3)pl.vp=pl.pts;return pl.vp}
 const farColor=()=>FAR.sel<0?'#fff':PAL[FAR.sel][0];
+// Baggrunden er et lærred bag tegningen, hvor farverne blandes som rigtig maling: maling på det hvide papir
+// får penslens farve, og maling oven på maling blandes halvt af hver (gul på blå bliver grøn). Strøget blandes
+// kun én gang med det, der var der før strøget, så et strøg ikke bare dækker. Viskelæderet giver hvidt papir igen.
+const PIG={'#e8453c':'#d42a4a'};   // rød blandes som en lidt koldere rød, ellers bliver rød + blå brun i stedet for lilla
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),rgbHex=c=>'#'+c.map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0')).join('');
+const PIGRGB=Object.fromEntries(Object.entries(PIG).map(([k,v])=>[hexRgb(k).join(),v]));
+let BGC=null;
+function bgMake(){const cv=document.createElement('canvas');cv.className='fbgc';cv.width=cv.height=0;$('fpaper').prepend(cv);const mk=document.createElement('canvas');
+  BGC={cv,cx:cv.getContext('2d',{willReadFrequently:true}),mk,mx:mk.getContext('2d',{willReadFrequently:true}),painted:false};bgSize()}
+function bgSize(){if(!BGC||!BGC.cv.isConnected)return;const cv=BGC.cv,r=cv.getBoundingClientRect();if(!r.width)return;
+  const d=Math.min(2,devicePixelRatio||1),W=Math.round(Math.min(900,r.width*d)),H=Math.round(Math.min(900,r.height*d));if(cv.width===W&&cv.height===H)return;
+  let old=null;if(BGC.painted&&cv.width){old=document.createElement('canvas');old.width=cv.width;old.height=cv.height;old.getContext('2d').drawImage(cv,0,0)}
+  cv.width=W;cv.height=H;BGC.mk.width=W;BGC.mk.height=H;if(old)BGC.cx.drawImage(old,0,0,W,H);
+  if(FAR)FAR.hist=FAR.hist.filter(h=>h.t!=='b')}   // fortryd-billeder i den gamle størrelse passer ikke mere
+function bgPt(X,Y){const cv=BGC.cv,r=cv.getBoundingClientRect();return [(X-r.left)*cv.width/r.width,(Y-r.top)*cv.height/r.height]}
+// blanding af to farver som maling (resultatet huskes, så samme blanding kun regnes én gang)
+function bgMix(base,col,cache){const k=(base[0]>>2)<<12|(base[1]>>2)<<6|(base[2]>>2);let m=cache.get(k);if(m)return m;
+  const a=PIGRGB[base.join()]||rgbHex(base);m=hexRgb(spectral.mix([new spectral.Color(a),1],[new spectral.Color(BGC.pig),1]).toString());cache.set(k,m);return m}
+function bgStart(X,Y){if(!BGC)return;const {cv,cx,mx}=BGC;if(!cv.width)bgSize();if(!cv.width)return;
+  BGC.base=cx.getImageData(0,0,cv.width,cv.height);mx.clearRect(0,0,cv.width,cv.height);
+  const c=FAR.sel<0?null:farColor();BGC.col=c&&hexRgb(c);BGC.pig=c&&(PIG[c]||c);BGC.cache=new Map();
+  const sr=$('fpaper').querySelector('svg').getBoundingClientRect(),r=cv.getBoundingClientRect();BGC.lw=BGW*2*sr.width/200*cv.width/r.width;
+  FAR.hist.push({t:'b',img:BGC.base});const bs=FAR.hist.filter(h=>h.t==='b');if(bs.length>6)FAR.hist.splice(FAR.hist.indexOf(bs[0]),1);
+  const p=bgPt(X,Y);BGC.last=p;mx.fillStyle='#000';mx.beginPath();mx.arc(p[0],p[1],BGC.lw/2,0,Math.PI*2);mx.fill();bgUpd(p,p)}
+function bgMove(X,Y){if(!BGC||!BGC.base)return;const p=bgPt(X,Y),l=BGC.last,mx=BGC.mx;if(Math.hypot(p[0]-l[0],p[1]-l[1])<1.5)return;
+  mx.strokeStyle='#000';mx.lineWidth=BGC.lw;mx.lineCap='round';mx.beginPath();mx.moveTo(l[0],l[1]);mx.lineTo(p[0],p[1]);mx.stroke();bgUpd(l,p);BGC.last=p}
+function bgUpd(a,b){const {cv,cx,mx,base,col}=BGC,W=cv.width,H=cv.height,h=BGC.lw/2+3;
+  const x0=Math.max(0,Math.floor(Math.min(a[0],b[0])-h)),y0=Math.max(0,Math.floor(Math.min(a[1],b[1])-h)),x1=Math.min(W,Math.ceil(Math.max(a[0],b[0])+h)),y1=Math.min(H,Math.ceil(Math.max(a[1],b[1])+h));
+  if(x1<=x0||y1<=y0)return;const w=x1-x0,hh=y1-y0,m=mx.getImageData(x0,y0,w,hh).data,B=base.data,out=new ImageData(w,hh),o=out.data;
+  for(let j=0;j<hh;j++)for(let i=0;i<w;i++){const k=(j*w+i)*4,q=((y0+j)*W+x0+i)*4,ma=m[k+3]/255,ba=B[q+3];
+    if(!ma||!col){o[k]=B[q];o[k+1]=B[q+1];o[k+2]=B[q+2];o[k+3]=col?ba:ba*(1-ma);continue}
+    if(ba<128){o[k]=col[0];o[k+1]=col[1];o[k+2]=col[2];o[k+3]=ba+(255-ba)*ma;continue}   // hvidt papir: penslens farve
+    const t=bgMix([B[q],B[q+1],B[q+2]],col,BGC.cache);for(let c=0;c<3;c++)o[k+c]=B[q+c]+(t[c]-B[q+c])*ma;o[k+3]=ba+(255-ba)*ma}
+  cx.putImageData(out,x0,y0);BGC.painted=true}
+function bgUndo(h){if(BGC&&h.img.width===BGC.cv.width&&h.img.height===BGC.cv.height)BGC.cx.putImageData(h.img,0,0)}
+// til galleriet: baggrunden som et lille billede og dens plads i tegningens koordinater
+function bgSnap(){if(!BGC||!BGC.painted||!BGC.cv.width)return null;const cv=BGC.cv,r=cv.getBoundingClientRect(),sv=$('fpaper').querySelector('svg'),sr=sv&&sv.getBoundingClientRect();if(!sr||!sr.width)return null;
+  const t=document.createElement('canvas');t.width=240;t.height=Math.round(240*cv.height/cv.width);const tx=t.getContext('2d');tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(cv,0,0,t.width,t.height);
+  const k=200/sr.width,f=v=>+v.toFixed(1);return {u:t.toDataURL('image/jpeg',.85),x:f((r.left-sr.left)*k),y:f((r.top-sr.top)*k),w:f(r.width*k),h:f(r.height*k)}}
+
 function farLocal(pl,X,Y){const m=pl.g.getScreenCTM();return m?new DOMPoint(X,Y).matrixTransform(m.inverse()):null}
 function cover(pl,col,x,y){if(pl.bg)return;if(pl.col!==col){pl.col=col;pl.cov=new Set()}const R2=(BR+1)**2;visPts(pl).forEach((q,i)=>{if((q[0]-x)**2+(q[1]-y)**2<=R2)pl.cov.add(i)})}
 function coverLine(pl,col,a,b){const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let i=1;i<=n;i++)cover(pl,col,a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)}
-function strokeStart(r,X,Y){const pl=FAR.pl[r],p=farLocal(pl,X,Y);if(!p)return null;const col=farColor(),el=document.createElementNS(NS,'path');
+function strokeStart(r,X,Y){if(r===FAR.bg){bgStart(X,Y);return {r,bg:1}}const pl=FAR.pl[r],p=farLocal(pl,X,Y);if(!p)return null;const col=farColor(),el=document.createElementNS(NS,'path');
   for(const [k,v] of [['fill','none'],['stroke',col],['stroke-width',pl.bg?BGW*2:BR*2],['stroke-linecap','round'],['stroke-linejoin','round']])el.setAttribute(k,v);
   el._pts=[[p.x,p.y]];el._col=col;el.setAttribute('d',`M${p.x.toFixed(1)} ${p.y.toFixed(1)}l0 .01`);pl.g.appendChild(el);
   FAR.hist.push({t:'s',r,el});cover(pl,col,p.x,p.y);return {r,el}}
-function strokeMove(s,X,Y){const pl=FAR.pl[s.r],p=farLocal(pl,X,Y);if(!p)return;const a=s.el._pts,l=a[a.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<1.5)return;
+function strokeMove(s,X,Y){if(s.bg){bgMove(X,Y);return}const pl=FAR.pl[s.r],p=farLocal(pl,X,Y);if(!p)return;const a=s.el._pts,l=a[a.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<1.5)return;
   coverLine(pl,s.el._col,l,[p.x,p.y]);a.push([p.x,p.y]);s.el.setAttribute('d',s.el.getAttribute('d')+`L${p.x.toFixed(1)} ${p.y.toFixed(1)}`)}
 // er det meste af fladen malet, fyldes den helt ud i den farve
 function farFull(r){const pl=FAR.pl[r];if(pl.bg)return;if(pl.cov&&pl.cov.size>=Math.max(1,visPts(pl).length*.6))farFill(r,pl.col)}
@@ -1213,7 +1281,7 @@ function farCheck(){if(FAR.done){farStore();return}
 function recover(r){const pl=FAR.pl[r];pl.cov=null;pl.col=null;for(const e of pl.g.children)if(e._pts){const a=e._pts;cover(pl,e._col,a[0][0],a[0][1]);for(let i=1;i<a.length;i++)coverLine(pl,e._col,a[i-1],a[i])}}
 $('ftools').addEventListener('click',e=>{const b=e.target.closest('#fundo');if(!b||!FAR)return;
   const h=FAR.hist.pop();if(!h){sfx('boing');return}
-  if(h.t==='s'){h.el.remove();recover(h.r);farStore()}else{FAR.c[h.r]=h.prev;farRefresh(h.r);farStore()}sfx('pop')});
+  if(h.t==='b'){bgUndo(h);farStore()}else if(h.t==='s'){h.el.remove();recover(h.r);farStore()}else{FAR.c[h.r]=h.prev;farRefresh(h.r);farStore()}sfx('pop')});
 // farven vælges, så snart fingeren rører den
 function farSelect(c){if(FAR.sel!==c){FAR.sel=c;document.querySelectorAll('#ftools .sw[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===c))}sfx('pop');say(c<0?'Viskelæder':PAL[c][1])}
 // fladen under fingeren; rammer man en detalje (et øje) eller lige ved siden af, tages fladen ved siden af
