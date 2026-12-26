@@ -496,7 +496,7 @@ const farPoint = (page, r) => page.evaluate(r => {
       const q = h && h.closest('[data-r]'); if (q && +q.dataset.r === r) return { x, y }; } }
   return null }, r);
 // en flades farve (en hale/snabel er farvet på stregen)
-const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r][fill]').forEach(e => { o[e.dataset.r] = e.dataset.st ? e.style.stroke.replace(/rgb\((\d+), (\d+), (\d+)\)/, (m, a, b, c) => '#' + [a, b, c].map(x => (+x).toString(16).padStart(2, '0')).join('')).replace('#ffffff', '#fff') : e.getAttribute('fill') }); return o });
+const farFills = page => page.evaluate(() => { const o = {}; document.querySelectorAll('#fpaper [data-r][fill]:not(.fbg)').forEach(e => { o[e.dataset.r] = e.dataset.st ? e.style.stroke.replace(/rgb\((\d+), (\d+), (\d+)\)/, (m, a, b, c) => '#' + [a, b, c].map(x => (+x).toString(16).padStart(2, '0')).join('')).replace('#ffffff', '#fff') : e.getAttribute('fill') }); return o });
 const farRegions = async page => Object.keys(await farFills(page)).map(Number);
 async function farTapSwatch(page, label) { await page.locator(`#ftools [aria-label="${label}"]`).tap(); await H.sleep(150); }
 
@@ -521,11 +521,11 @@ test('Farvelæg: mal en flade, så farves den; når alt er farvet, kommer lyd, r
   await expect(page.locator('#fnext')).toHaveClass(/pulse/);
   const gal = await page.evaluate(() => JSON.parse(localStorage.getItem('figurspil-galleri')));
   expect(gal.length).toBe(1);
-  expect(gal[0].c.every(x => x)).toBe(true);
+  expect(gal[0].c.slice(0, regs.length).every(x => x)).toBe(true);
   // galleriet viser tegningen med de samme farver
   await page.locator('#galBtn').tap();
   await expect(page.locator('.gthumb')).toHaveCount(1);
-  const tf = await page.evaluate(() => [...document.querySelectorAll('.gthumb [data-r]')].map(e => e.getAttribute('fill')));
+  const tf = await page.evaluate(() => [...document.querySelectorAll('.gthumb [data-r]:not(.fbg)')].map(e => e.getAttribute('fill')));
   expect(tf.every(f => f !== '#fff')).toBe(true);
   await page.locator('.gthumb').tap();
   await expect(page.locator('#gbig')).toBeVisible();
@@ -836,6 +836,7 @@ for (const [name, vp] of Object.entries({ ...H.VIEWPORTS, 'lille telefon': { wid
       await page.evaluate(() => localStorage.setItem('figurspil', JSON.stringify({ mp: 6 })));
       await page.reload();
       await startMem(page, 'alle');
+      await H.sleep(500);                                  // kortene glider på plads (0,3 s)
       const r = await page.evaluate(() => {
         const cs = [...document.querySelectorAll('#mem .mc')].map(e => { const a = e.getBoundingClientRect(), k = a.width * .12;
           return { l: a.left + k, r: a.right - k, t: a.top + k, b: a.bottom - k, w: a.width - 2 * k, h: a.height - 2 * k, rot: e.style.transform }; });
@@ -1077,3 +1078,43 @@ for (const [name, vp] of Object.entries(H.VIEWPORTS)) {
     });
   });
 }
+
+
+test('Farvelæg: baggrunden kan males i flere farver uden at male figuren, tæller ikke for at blive færdig og kommer med i galleriet', async ({ page }) => {
+  const errors = await H.open(page);
+  await page.evaluate(() => localStorage.removeItem('figurspil-galleri'));
+  await startFar(page, 'gaard');
+  const c = await H.cdp(page), regs = await farRegions(page), pb = await page.locator('#fpaper').boundingBox();
+  const bgStrokes = () => page.evaluate(() => [...document.querySelectorAll('#fpaper g[data-r] > path')]
+    .filter(e => { const g = e.parentNode; return g.previousElementSibling && g.previousElementSibling.classList.contains('fbg'); }).map(e => e.getAttribute('stroke')));
+  // to farver på baggrunden, langs kanten (uden for figuren)
+  await farTapSwatch(page, 'Blå');
+  await H.touchDrag(c, { x: pb.x + 18, y: pb.y + 22 }, { x: pb.x + pb.width - 18, y: pb.y + 22 });
+  await farTapSwatch(page, 'Grøn');
+  await H.touchDrag(c, { x: pb.x + 18, y: pb.y + pb.height - 22 }, { x: pb.x + pb.width - 18, y: pb.y + pb.height - 22 });
+  // et strøg tværs over tegningen, der starter på baggrunden, maler ikke figuren
+  await farTapSwatch(page, 'Rød');
+  await H.touchDrag(c, { x: pb.x + 12, y: pb.y + pb.height / 2 }, { x: pb.x + pb.width - 12, y: pb.y + pb.height / 2 });
+  await H.sleep(300);
+  const st = await bgStrokes();
+  expect(st).toEqual(expect.arrayContaining(['#3b7dd8', '#5cbf4a', '#e8453c']));
+  expect(Object.values(await farFills(page)).every(f => f === '#fff')).toBe(true);
+  // baggrunden alene giver ingen stjerne
+  await H.sleep(800);
+  expect(await H.stars(page)).toBe(0);
+  // når figuren er farvet, er tegningen færdig – også selvom baggrunden ikke er helt malet
+  const names = ['Rød', 'Gul', 'Grøn', 'Blå', 'Orange', 'Lilla', 'Lyserød', 'Brun'];
+  for (const r of regs) { await farTapSwatch(page, names[r % 8]); await farPaintRegion(page, c, r); }
+  await expect.poll(() => H.stars(page), { timeout: 15000 }).toBe(1);
+  // et nyt strøg på baggrunden bagefter kommer også med i galleriet
+  await farTapSwatch(page, 'Lilla');
+  await H.touchDrag(c, { x: pb.x + 18, y: pb.y + 40 }, { x: pb.x + pb.width / 2, y: pb.y + 40 });
+  await H.sleep(300);
+  const gal = await page.evaluate(() => JSON.parse(localStorage.getItem('figurspil-galleri')));
+  expect(gal.length).toBe(1);
+  expect(gal[0].b.map(x => x[0])).toEqual(expect.arrayContaining(['#3b7dd8', '#5cbf4a', '#e8453c', '#9b5bd6']));
+  await page.locator('#galBtn').tap();
+  const th = await page.evaluate(() => [...document.querySelectorAll('.gthumb g[data-r] > path')].map(e => e.getAttribute('stroke')));
+  expect(th).toEqual(expect.arrayContaining(['#3b7dd8', '#5cbf4a', '#9b5bd6']));
+  expect(errors).toEqual([]);
+});
