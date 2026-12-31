@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1640">
+<title>Nytårs-Jeopardy 2026</title>
+<style>
+:root{--bg:#0b1640;--bg2:#13235e;--tile:#1f3fb0;--gold:#ffd24a;--ink:#fff;--mut:#b8c3ec;--ok:#2fbf71;--bad:#e5484d;--card:#172a70}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(circle at 50% -20%,#26408f,var(--bg) 60%);color:var(--ink);font:500 17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:14px;padding:12px 16px;background:var(--bg2);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+button:disabled{opacity:.4;cursor:default}
+.gold{background:var(--gold);color:#1a1a1a;font-weight:800}
+.ok{background:var(--ok);font-weight:800}.bad{background:var(--bad);font-weight:800}
+.small{padding:8px 12px;font-size:14px;border-radius:10px}
+input{font:inherit;border-radius:10px;border:2px solid #3a55b8;background:#0e1c52;color:#fff;padding:10px 12px;width:100%}
+h1,h2,h3{margin:.2em 0;line-height:1.15}
+h1{font-size:clamp(26px,6vw,46px);color:var(--gold);text-align:center;letter-spacing:.5px}
+.mut{color:var(--mut)}
+/* topbjælke */
+#top{display:flex;gap:6px;align-items:stretch;padding:8px 8px 4px;flex-wrap:wrap}
+.sc{flex:1 1 0;min-width:0;background:var(--card);border-radius:12px;padding:6px 8px;text-align:center;border:3px solid transparent}
+.sc .n{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .p{font-size:22px;font-weight:800}
+.sc .role{font-size:12px;color:var(--gold);min-height:16px}
+.sc.h{border-color:#8b9be0}.sc.a{border-color:var(--gold)}.sc.s{border-color:#ff9f43}
+#info{display:flex;justify-content:space-between;align-items:center;padding:2px 12px;font-size:14px;color:var(--mut);gap:8px}
+#info b{color:#fff}
+#app{flex:1;display:flex;flex-direction:column;padding:8px 12px 14px;gap:12px;min-height:0}
+.center{text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.row>button{flex:1 1 140px}
+/* tavle */
+.grid{flex:1;display:grid;gap:6px;min-height:0}
+.ch{background:#0e1c52;border-radius:10px;display:grid;place-items:center;text-align:center;font-weight:800;font-size:clamp(11px,2.6vw,18px);padding:6px 4px;text-transform:uppercase;letter-spacing:.3px;line-height:1.1;hyphens:auto;overflow-wrap:anywhere}
+.tile{background:var(--tile);border-radius:10px;color:var(--gold);font-weight:900;font-size:clamp(18px,5vw,40px);padding:0;min-height:52px;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.tile.used{background:#0c1847;color:transparent;box-shadow:none;cursor:default}
+.who{font-size:clamp(18px,4.4vw,28px);text-align:center}
+.who b{color:var(--gold)}
+/* spørgsmål */
+.qcard{background:linear-gradient(#2346c4,#1a339a);border-radius:18px;padding:18px;box-shadow:0 6px 0 rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+.qmeta{display:flex;justify-content:space-between;color:var(--gold);font-weight:800;gap:8px}
+.qtext{font-size:clamp(22px,5.4vw,40px);font-weight:700;line-height:1.25}
+.timer{font-size:clamp(34px,9vw,64px);font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--bad);animation:pul .5s infinite alternate}
+@keyframes pul{to{transform:scale(1.08)}}
+.ans{background:#0e1c52;border:2px dashed var(--gold);border-radius:14px;padding:12px 14px}
+.ans .a{font-size:clamp(22px,5vw,34px);font-weight:900;color:var(--gold)}
+.hintbox{background:#3b2a00;border-radius:12px;padding:10px 12px;color:#ffe9a8}
+.banner{background:var(--gold);color:#1a1a1a;border-radius:14px;padding:10px 14px;font-weight:800;text-align:center;font-size:clamp(17px,4vw,24px)}
+.banner.o{background:#ff9f43}
+.res{font-size:clamp(22px,5vw,34px);font-weight:900;text-align:center}
+.fact{background:var(--card);border-radius:14px;padding:12px 14px}
+.src{font-size:12px;color:var(--mut);word-break:break-all}
+.dd{font-size:clamp(34px,10vw,72px);font-weight:900;color:var(--gold);text-align:center;animation:pul .6s infinite alternate}
+.stake{font-size:clamp(34px,9vw,60px);font-weight:900;text-align:center;color:var(--gold)}
+input[type=range]{padding:0;accent-color:var(--gold);height:40px}
+.teams{display:grid;gap:10px}
+.tm{background:var(--card);border-radius:14px;padding:12px;display:grid;gap:8px}
+.list{display:grid;gap:8px}
+.big{font-size:clamp(20px,5vw,30px);padding:16px}
+.end{font-size:clamp(28px,8vw,60px);font-weight:900;color:var(--gold);text-align:center}
+.cd{font-size:clamp(44px,14vw,120px);font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hide{display:none!important}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:5}
+.modal{position:fixed;inset:0;background:rgba(5,10,30,.85);display:grid;place-items:center;z-index:10;padding:16px}
+.modal .box{background:var(--bg2);border-radius:18px;padding:18px;max-width:520px;width:100%;display:grid;gap:12px;max-height:90vh;overflow:auto}
+.rules li{margin:.3em 0}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div id="info"></div>
+<main id="app"></main>
+<canvas id="fx"></canvas>
+<div id="modal" class="modal hide"><div class="box" id="mbox"></div></div>
+<script>/* prøvespil (?prove): samme kategorier, spørgsmål fra 2025 */const PROVE=new URLSearchParams(location.search).has('prove');document.write('<script src="'+(PROVE?'sp-prove.js':'sp.js')+'"><\/script>')</script>
+<script>
+'use strict';
+/* Nytårs-Jeopardy 2026 – ét spil på én enhed. 3 hold. Værtsrollen går på skift:
+   værten læser op og dømmer, holdet på tur svarer højt, og kan de ikke, får det sidste hold chancen.
+   Alt gemmes på enheden, så spillet fortsætter, hvis siden lukkes. */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const QUIZ=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(SP),(c,i)=>c.charCodeAt(0)^(7+i%5))));
+const KEY=PROVE?'nytaar-prove':'nytaar-2026';
+const ROLE={h:'🎤 Vært',a:'🙋 Svarer',s:'🦊 Kan stjæle'};
+let S=null;
+function fresh(){return{v:1,ph:'setup',teams:[0,1,2].map(i=>({name:['Hold Guld','Hold Sølv','Hold Bobler'][i],players:'',score:0,hints:2})),r:0,used:{},swap:{},dd:{},k:0,off:0,cur:null,fin:null,tb:0,win:null,hist:[]}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// hver handling kan fortrydes
+function act(fn){const snap=JSON.stringify({...S,hist:undefined});S.hist.push(snap);if(S.hist.length>60)S.hist.shift();fn();save();render()}
+function undo(){const h=S.hist.pop();if(!h)return;const hist=S.hist;S=JSON.parse(h);S.hist=hist;save();render();beep('pop')}
+const R=()=>QUIZ.rounds[S.r];
+const roles=()=>{const h=(S.k+S.off)%3;return{h,a:(h+1)%3,s:(h+2)%3}};
+const tn=i=>esc(S.teams[i].name);
+function qOf(key){const [c,i]=key.split('-').map(Number),cat=R().cats[c];const sw=S.swap[S.r+':'+key];return sw!=null?cat.res[sw]:cat.qs[i]}
+const fmt=n=>n.toLocaleString('da-DK');
+const half=v=>Math.round(v/2/50)*50;
+
+/* ---------- lyd ---------- */
+let AC=null;
+function beep(k){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
+  const P={ok:[[660,0,.12],[880,.12,.25]],bad:[[220,0,.35]],tick:[[1000,0,.05]],end:[[300,0,.5]],pop:[[520,0,.08]],dd:[[523,0,.15],[659,.15,.15],[784,.3,.15],[1047,.45,.4]]}[k]||[];
+  for(const [f,d,l] of P){const o=AC.createOscillator(),g=AC.createGain();o.type=k==='bad'||k==='end'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.25,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+l);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+l+.05)}}catch(e){}}
+// skærmen må ikke slukke midt i spillet
+let WL=null;async function wake(){try{if('wakeLock' in navigator&&!WL&&document.visibilityState==='visible'){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>WL=null)}}catch(e){}}
+document.addEventListener('visibilitychange',wake);document.addEventListener('pointerdown',wake,{once:true});
+
+/* ---------- topbjælke ---------- */
+function topBar(){const t=$('top');if(S.ph==='setup'){t.innerHTML='';$('info').innerHTML='';return}
+  const ro=['board','dd','q','steal','rev'].includes(S.ph)?roles():null;
+  t.innerHTML=S.teams.map((m,i)=>{const r=ro?(ro.h===i?'h':ro.a===i?'a':ro.s===i?'s':''):'';
+    return `<div class="sc ${r}"><div class="n">${esc(m.name)}</div><div class="p">${fmt(m.score)}</div><div class="role">${r?ROLE[r]:''}</div></div>`}).join('');
+  const rt=(PROVE?'<b style="color:#ff9f43">PRØVE</b> · ':'')+(S.r<QUIZ.rounds.length?`Runde ${S.r+1}/${QUIZ.rounds.length}: <b>${esc(R().title)}</b>`:'<b>Finalen</b>');
+  $('info').innerHTML=`<span>${rt}</span><span id="clock"></span>`;clock()}
+function toMid(){const n=new Date(),m=new Date(n.getFullYear()+1,0,1);return m-n}
+function hms(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')}
+function clock(){const c=$('clock');if(!c)return;const n=new Date();c.textContent=n.toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})+(toMid()<6*3600e3?' · '+hms(toMid())+' til midnat':'')}
+
+/* ---------- skærme ---------- */
+function render(){topBar();const a=$('app');
+  ({setup:vSetup,board:vBoard,dd:vDD,q:vQ,steal:vSteal,rev:vRev,rend:vRoundEnd,fbet:vFBet,fq:vFQ,frev:vFRev,tie:vTie,end:vEnd}[S.ph])(a);tick()}
+
+function vSetup(a){a.innerHTML=`<h1>🎆 Nytårs-Jeopardy 2026 🎆</h1>
+  ${PROVE?'<div class="banner o">PRØVESPIL – samme kategorier, men spørgsmål fra 2025. Aftenens spil bliver ikke rørt.</div>':''}
+  <p class="center mut">Danmark i ${PROVE?'2025':'2026'} · 5 runder · 3 hold · én telefon, der går på skift</p>
+  <div class="teams">${S.teams.map((t,i)=>`<div class="tm"><label>Holdnavn<input data-n="${i}" value="${esc(t.name)}" maxlength="24"></label>
+    <label class="mut">Spillere (valgfrit)<input data-p="${i}" value="${esc(t.players)}" placeholder="fx Anna og Bo" maxlength="60"></label></div>`).join('')}</div>
+  <button class="gold big" id="go">Start spillet</button><button id="rules">Se reglerne</button>
+  ${PROVE?'<a href="./" class="center" style="color:var(--gold)">← Tilbage til aftenens spil</a>':'<a href="?prove" class="center" style="color:var(--mut)">Prøv spillet først med spørgsmål fra 2025 →</a>'}`;
+  a.querySelectorAll('[data-n]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.n].name=e.value.trim()||'Hold '+(+e.dataset.n+1);save()});
+  a.querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.p].players=e.value;save()});
+  $('rules').onclick=showRules;
+  $('go').onclick=()=>act(()=>{startRound(0)})}
+function startRound(r){S.r=r;S.ph='board';S.cur=null;
+  // holdet med færrest point svarer først i den nye runde
+  let lo=0;S.teams.forEach((t,i)=>{if(t.score<S.teams[lo].score)lo=i});S.off=((lo-1-S.k)%3+3)%3;
+  // skjulte Dobbelt op-felter (ikke i "Tættest på")
+  const n=R().dd||0,keys=[];R().cats.forEach((c,ci)=>{if(!c.closest)c.qs.forEach((q,qi)=>{if(qi>0)keys.push(ci+'-'+qi)})});
+  const pick=[];while(pick.length<n&&keys.length){const j=Math.floor(Math.random()*keys.length);const k=keys.splice(j,1)[0];if(!pick.some(p=>p.split('-')[0]===k.split('-')[0]))pick.push(k)}
+  S.dd[r]=pick}
+
+function vBoard(a){const r=R(),ro=roles(),nc=r.cats.length,nq=Math.max(...r.cats.map(c=>c.qs.length));
+  let g=`<div class="who"><b>${tn(ro.a)}</b> vælger et felt</div><div class="mut center">${tn(ro.h)} er vært og holder telefonen</div>
+  <div class="grid" style="grid-template-columns:repeat(${nc},1fr);grid-template-rows:auto repeat(${nq},1fr)">`;
+  g+=r.cats.map(c=>`<div class="ch">${esc(c.name)}</div>`).join('');
+  for(let i=0;i<nq;i++)for(let c=0;c<nc;c++){const q=r.cats[c].qs[i],k=c+'-'+i,u=S.used[S.r+':'+k];
+    g+=q?`<button class="tile${u?' used':''}" data-k="${k}" ${u?'disabled':''} aria-label="${esc(r.cats[c].name)} ${q.v}">${u?'':fmt(q.v)}</button>`:'<div></div>'}
+  g+=`</div><div class="foot"><button class="small" id="undo" ${S.hist.length?'':'disabled'}>↶ Fortryd</button><button class="small" id="rules">Regler</button><button class="small" id="menu">Menu</button></div>`;
+  a.innerHTML=g;
+  a.querySelectorAll('.tile:not(.used)').forEach(b=>b.onclick=()=>act(()=>pickTile(b.dataset.k)));
+  foot()}
+function foot(){const u=$('undo');if(u)u.onclick=undo;const r=$('rules');if(r)r.onclick=showRules;const m=$('menu');if(m)m.onclick=showMenu}
+function pickTile(k){const q=qOf(k),cat=R().cats[+k.split('-')[0]],dd=(S.dd[S.r]||[]).includes(k);
+  S.used[S.r+':'+k]=1;S.cur={k,v:q.v,dd,stake:0,hint:false,show:false,closest:!!cat.closest,res:null};
+  if(dd){S.ph='dd';beep('dd');const t=S.teams[roles().a];S.cur.stake=Math.min(ddMax(),Math.max(100,Math.round(q.v/100)*100))}else startQ()}
+function ddMax(){const t=S.teams[roles().a],top=Math.max(...R().cats.flatMap(c=>c.qs.map(q=>q.v)));return Math.max(t.score,top,500)}
+function startQ(){S.ph='q';S.cur.until=Date.now()+R().time*1000;S.cur.show=false}
+
+function vDD(a){const ro=roles(),mx=ddMax();a.innerHTML=`<div class="dd">DOBBELT OP!</div>
+  <div class="who"><b>${tn(ro.a)}</b> satser – højst ${fmt(mx)} point</div>
+  <div class="stake" id="stv">${fmt(S.cur.stake)}</div>
+  <input type="range" id="st" min="100" max="${mx}" step="100" value="${S.cur.stake}">
+  <div class="row"><button data-d="-500">−500</button><button data-d="-100">−100</button><button data-d="100">+100</button><button data-d="500">+500</button></div>
+  <p class="mut center">Kun ${tn(ro.a)} svarer. Rigtigt giver indsatsen, forkert koster indsatsen. Ingen kan stjæle.</p>
+  <button class="gold big" id="go">Vis spørgsmålet</button>`;
+  const set=v=>{S.cur.stake=Math.max(100,Math.min(mx,v));$('stv').textContent=fmt(S.cur.stake);$('st').value=S.cur.stake;save()};
+  $('st').oninput=e=>set(+e.target.value);a.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>set(S.cur.stake+ +b.dataset.d));
+  $('go').onclick=()=>act(startQ)}
+
+function qHead(){const cat=R().cats[+S.cur.k.split('-')[0]];return `<div class="qmeta"><span>${esc(cat.name)}</span><span>${S.cur.dd?'Dobbelt op · '+fmt(S.cur.stake):fmt(S.cur.v)}</span></div>`}
+function ansBox(q){return S.cur.show?`<div class="ans"><div class="mut">Svar (kun for værten)</div><div class="a">${esc(q.a)}</div>${q.acc?`<div>Godkend også: ${esc(q.acc)}</div>`:''}</div>`
+  :`<button id="show">👁 Vis svaret (kun værten)</button>`}
+function vQ(a){const q=qOf(S.cur.k),ro=roles(),t=S.teams[ro.a],c=S.cur;
+  a.innerHTML=`<div class="qcard">${qHead()}<div class="qtext">${esc(q.q)}</div></div>
+  <div class="timer" id="tm"></div>
+  ${c.closest?`<div class="banner">Tættest på! ${tn(ro.a)} og ${tn(ro.s)} siger hver et tal</div>`:`<div class="banner">${tn(ro.a)} svarer højt</div>`}
+  ${c.hint?`<div class="hintbox">💡 Hint: ${esc(q.h)}</div>`:''}
+  ${ansBox(q)}
+  ${c.closest?`<div class="row"><button class="ok" id="w_a">${tn(ro.a)} var tættest</button><button class="ok" id="w_s">${tn(ro.s)} var tættest</button></div><button id="w_b">Lige tæt – begge får point</button>`
+   :`<div class="row"><button class="ok big" id="yes">✓ Rigtigt</button><button class="bad big" id="no">✗ Forkert / pas</button></div>`}
+  <div class="foot"><button class="small" id="hint" ${c.hint||c.closest||c.dd||t.hints<1||!q.h?'disabled':''}>💡 Joker: hint (${t.hints} tilbage, halve point)</button>
+  <button class="small" id="swap" ${hasRes()?'':'disabled'}>Byt spørgsmål</button><button class="small" id="undo">↶ Fortryd</button></div>`;
+  if($('show'))$('show').onclick=()=>{S.cur.show=true;save();render()};
+  if(c.closest){$('w_a').onclick=()=>act(()=>closest([ro.a]));$('w_s').onclick=()=>act(()=>closest([ro.s]));$('w_b').onclick=()=>act(()=>closest([ro.a,ro.s]))}
+  else{$('yes').onclick=()=>act(()=>judge(true));$('no').onclick=()=>act(()=>judge(false))}
+  $('hint').onclick=()=>act(()=>{S.cur.hint=true;S.teams[roles().a].hints--});
+  $('swap').onclick=()=>{if(confirm('Byt til et reservespørgsmål i samme kategori?'))act(swapQ)};foot()}
+function hasRes(){const ci=+S.cur.k.split('-')[0],cat=R().cats[ci];return cat.res.some((_,j)=>!S.used[S.r+':res'+ci+'-'+j])}
+function swapQ(){const ci=+S.cur.k.split('-')[0],cat=R().cats[ci],j=cat.res.findIndex((_,j)=>!S.used[S.r+':res'+ci+'-'+j]);if(j<0)return;
+  S.used[S.r+':res'+ci+'-'+j]=1;const v=qOf(S.cur.k).v;S.swap[S.r+':'+S.cur.k]=j;cat.res[j].v=v;S.cur.show=false;S.cur.hint=false;S.cur.until=Date.now()+R().time*1000}
+const worth=()=>S.cur.dd?S.cur.stake:(S.cur.hint?half(S.cur.v):S.cur.v);
+function judge(ok){const ro=roles();
+  if(ok){S.teams[ro.a].score+=worth();S.cur.res={t:[ro.a],d:worth()};S.ph='rev';beep('ok');burst();return}
+  if(S.cur.dd){S.teams[ro.a].score-=S.cur.stake;S.cur.res={t:[ro.a],d:-S.cur.stake};S.ph='rev';beep('bad');return}
+  beep('bad');S.ph='steal';S.cur.until=Date.now()+15000;S.cur.res={miss:ro.a}}
+function closest(ts){const v=S.cur.v;ts.forEach(i=>S.teams[i].score+=v);S.cur.res={t:ts,d:v};S.ph='rev';beep('ok');burst()}
+function vSteal(a){const q=qOf(S.cur.k),ro=roles(),v=S.cur.hint?half(S.cur.v):S.cur.v;
+  a.innerHTML=`<div class="qcard">${qHead()}<div class="qtext">${esc(q.q)}</div></div>
+  <div class="banner o">🦊 ${tn(ro.s)} kan stjæle ${fmt(v)} point!</div><div class="timer" id="tm"></div>
+  ${S.cur.hint?`<div class="hintbox">💡 Hint: ${esc(q.h)}</div>`:''}${ansBox(q)}
+  <div class="row"><button class="ok big" id="yes">✓ Rigtigt</button><button class="bad big" id="no">✗ Forkert / pas</button></div>
+  <div class="foot"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
+  if($('show'))$('show').onclick=()=>{S.cur.show=true;save();render()};
+  $('yes').onclick=()=>act(()=>{S.teams[ro.s].score+=v;S.cur.res={t:[ro.s],d:v,stole:1};S.ph='rev';beep('ok');burst()});
+  $('no').onclick=()=>act(()=>{S.cur.res={t:[],d:0};S.ph='rev';beep('bad')});foot()}
+function vRev(a){const q=qOf(S.cur.k),ro=roles(),r=S.cur.res,nxt=(ro.h+1)%3;
+  const txt=r.t.length?r.t.map(i=>`${tn(i)} ${r.d>=0?'+':''}${fmt(r.d)}`).join(' · '):'Ingen fik point';
+  a.innerHTML=`<div class="qcard">${qHead()}<div class="qtext">${esc(q.q)}</div></div>
+  <div class="ans"><div class="mut">Det rigtige svar</div><div class="a">${esc(q.a)}</div></div>
+  <div class="res" style="color:${r.d<0?'var(--bad)':r.t.length?'var(--ok)':'var(--mut)'}">${txt}${r.stole?' 🦊':''}</div>
+  ${q.f?`<div class="fact">🗞️ ${esc(q.f)}</div>`:''}
+  <div class="banner">Giv telefonen videre til <b>${tn(nxt)}</b> – de er værter nu</div>
+  <button class="gold big" id="go">Næste</button>
+  <div class="foot"><span class="src">${q.src?'Kilde: '+esc(q.src):''}</span><button class="small" id="undo">↶ Fortryd</button></div>`;
+  $('go').onclick=()=>act(next);foot()}
+function next(){S.k++;S.cur=null;const left=R().cats.some((c,ci)=>c.qs.some((_,i)=>!S.used[S.r+':'+ci+'-'+i]));S.ph=left?'board':'rend'}
+function standings(){return S.teams.map((t,i)=>({...t,i})).sort((x,y)=>y.score-x.score)}
+function vRoundEnd(a){const last=S.r>=QUIZ.rounds.length-1;
+  a.innerHTML=`<h1>Runde ${S.r+1} er slut!</h1><div class="list">${standings().map((t,j)=>`<div class="fact" style="display:flex;justify-content:space-between;font-size:22px"><span>${['🥇','🥈','🥉'][j]} ${esc(t.name)}</span><b>${fmt(t.score)}</b></div>`).join('')}</div>
+  <button class="gold big" id="go">${last?'Videre til Nytårsfinalen 🎆':'Start runde '+(S.r+2)+': '+esc(QUIZ.rounds[S.r+1].title)}</button>
+  <div class="foot"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
+  $('go').onclick=()=>act(()=>{if(last){S.r=QUIZ.rounds.length;S.ph='fbet';S.fin={st:[null,null,null],cur:-1,ok:[null,null,null]}}else startRound(S.r+1)});foot();if(!last)return;burst()}
+
+/* ---------- finalen ---------- */
+const fMax=i=>Math.max(S.teams[i].score,500);
+function vFBet(a){const F=S.fin;
+  if(F.cur<0){a.innerHTML=`<h1>🎆 Nytårsfinalen 🎆</h1><div class="qcard"><div class="qmeta"><span>Kategori</span></div><div class="qtext">${esc(QUIZ.final.cat||'Årets øjeblik')}</div></div>
+    <p class="center">Hvert hold satser i hemmelighed. Har man under 500 point, må man satse op til 500.</p>
+    <div class="list">${S.teams.map((t,i)=>`<button class="${F.st[i]==null?'gold':''} big" data-i="${i}">${F.st[i]==null?'Indsats: ':'✓ Klar: '}${tn(i)}</button>`).join('')}</div>
+    <button class="big" id="go" ${F.st.every(x=>x!=null)?'':'disabled'}>Vis finalespørgsmålet</button>
+    <div class="foot"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
+    a.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{F.cur=+b.dataset.i;F.tmp=0;save();render()});
+    $('go').onclick=()=>act(()=>{S.ph='fq';S.fin.until=Date.now()+60000});foot();return}
+  const i=F.cur,mx=fMax(i);a.innerHTML=`<div class="banner">Kun ${tn(i)} må se skærmen nu</div>
+    <div class="stake" id="stv">${fmt(F.tmp)}</div><input type="range" id="st" min="0" max="${mx}" step="100" value="${F.tmp}">
+    <div class="row"><button data-d="-500">−500</button><button data-d="-100">−100</button><button data-d="100">+100</button><button data-d="500">+500</button></div>
+    <p class="mut center">Højst ${fmt(mx)} point</p><button class="gold big" id="ok">Gem og skjul</button>`;
+  const set=v=>{F.tmp=Math.max(0,Math.min(mx,v));$('stv').textContent=fmt(F.tmp);$('st').value=F.tmp};
+  $('st').oninput=e=>set(+e.target.value);a.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>set(F.tmp+ +b.dataset.d));
+  $('ok').onclick=()=>act(()=>{F.st[i]=F.tmp;F.cur=-1})}
+function vFQ(a){const q=QUIZ.final;a.innerHTML=`<div class="qcard"><div class="qmeta"><span>Nytårsfinalen</span><span>${esc(q.cat||'Årets øjeblik')}</span></div><div class="qtext">${esc(q.q)}</div></div>
+  <div class="timer" id="tm"></div><div class="banner">Alle hold skriver deres svar på et stykke papir</div>
+  <button class="gold big" id="go">Vis svaret</button><div class="foot"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
+  $('go').onclick=()=>act(()=>{S.ph='frev'});foot()}
+function vFRev(a){const q=QUIZ.final,F=S.fin;a.innerHTML=`<div class="qcard"><div class="qtext">${esc(q.q)}</div></div>
+  <div class="ans"><div class="mut">Det rigtige svar</div><div class="a">${esc(q.a)}</div>${q.acc?`<div>Godkend også: ${esc(q.acc)}</div>`:''}</div>
+  <div class="list">${S.teams.map((t,i)=>`<div class="tm"><div style="display:flex;justify-content:space-between"><b>${tn(i)}</b><span>Indsats: <b>${fmt(F.st[i])}</b></span></div>
+   <div class="row"><button class="${F.ok[i]===true?'ok':''}" data-i="${i}" data-v="1">✓ Rigtigt</button><button class="${F.ok[i]===false?'bad':''}" data-i="${i}" data-v="0">✗ Forkert</button></div></div>`).join('')}</div>
+  ${q.f?`<div class="fact">🗞️ ${esc(q.f)}</div>`:''}
+  <button class="gold big" id="go" ${F.ok.every(x=>x!=null)?'':'disabled'}>Kår vinderen! 🏆</button><div class="foot"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
+  a.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{F.ok[+b.dataset.i]=b.dataset.v==='1';save();render()});
+  $('go').onclick=()=>act(()=>{S.teams.forEach((t,i)=>t.score+=F.ok[i]?F.st[i]:-F.st[i]);const s=standings();S.ph=s[0].score===s[1].score?'tie':'end';if(S.ph==='end')S.win=s[0].i});foot()}
+function vTie(a){S.cur=S.cur||{};const q=QUIZ.tie[S.tb%QUIZ.tie.length],top=standings(),tied=top.filter(t=>t.score===top[0].score);
+  a.innerHTML=`<h1>Uafgjort! Omspil</h1><p class="center">${tied.map(t=>esc(t.name)).join(' og ')} har lige mange point. Tættest på vinder!</p>
+  <div class="qcard"><div class="qtext">${esc(q.q)}</div></div>${ansBox(q)}
+  <div class="list">${tied.map(t=>`<button class="ok big" data-i="${t.i}">${esc(t.name)} var tættest</button>`).join('')}</div>
+  <button class="small" id="nq">Nyt omspilsspørgsmål</button>`;
+  if($('show'))$('show').onclick=()=>{S.cur={show:true};save();render()};
+  a.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>act(()=>{S.win=+b.dataset.i;S.ph='end'}));$('nq').onclick=()=>act(()=>{S.tb++;S.cur={}})}
+function vEnd(a){a.innerHTML=`<div class="end">🏆 ${tn(S.win)} vinder! 🏆</div>
+  <div class="list">${standings().map((t,j)=>`<div class="fact" style="display:flex;justify-content:space-between;font-size:22px"><span>${['🥇','🥈','🥉'][j]} ${esc(t.name)}${t.players?` <span class="mut">(${esc(t.players)})</span>`:''}</span><b>${fmt(t.score)}</b></div>`).join('')}</div>
+  <div class="center mut">Nedtælling til 2027</div><div class="cd" id="cd"></div>
+  <div class="foot"><button class="small" id="undo">↶ Fortryd</button><button class="small" id="menu">Menu</button></div>`;foot();burst(80)}
+
+/* ---------- ur, nedtælling og fyrværkeri ---------- */
+let lastLeft=null;
+function tick(){clock();const tm=$('tm');
+  if(tm){const until=S.ph==='fq'?S.fin.until:S.cur&&S.cur.until;const left=Math.ceil(((until||0)-Date.now())/1000);
+    tm.textContent=left>0?left:'Tiden er gået!';tm.classList.toggle('low',left<=5);
+    if(left!==lastLeft){if(left>0&&left<=5)beep('tick');if(left===0)beep('end');lastLeft=left}}
+  const cd=$('cd');if(cd){const ms=toMid();cd.textContent=ms>0?hms(ms):'GODT NYTÅR! 🎆';if(ms<=0&&!cd.dataset.f){cd.dataset.f=1;burst(200);setInterval(()=>burst(60),1500)}}}
+setInterval(tick,250);
+const fx=$('fx'),fc=fx.getContext('2d');let parts=[];
+function burst(n=40){const W=fx.width=innerWidth,H=fx.height=innerHeight;for(let b=0;b<Math.max(1,n/40);b++){const x=W*(.2+Math.random()*.6),y=H*(.15+Math.random()*.35),col=['#ffd24a','#ff6b6b','#4dabf7','#69db7c','#f783ac','#fff'][Math.floor(Math.random()*6)];
+  for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*5;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:60+Math.random()*30,col})}}if(parts.length&&!fxOn)fxLoop()}
+let fxOn=false;function fxLoop(){fxOn=true;fc.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>--p.l>0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.06;p.vx*=.98;fc.globalAlpha=Math.min(1,p.l/40);fc.fillStyle=p.col;fc.fillRect(p.x,p.y,3,3)}
+  if(parts.length)requestAnimationFrame(fxLoop);else{fxOn=false;fc.clearRect(0,0,fx.width,fx.height)}}
+
+/* ---------- regler og menu ---------- */
+function modal(html){$('mbox').innerHTML=html+'<button class="gold" id="mclose">Luk</button>';$('modal').classList.remove('hide');$('mclose').onclick=()=>$('modal').classList.add('hide')}
+function showRules(){modal(`<h2>Reglerne</h2><ul class="rules">
+  <li><b>3 hold.</b> For hvert spørgsmål er ét hold <b>vært</b> 🎤, ét hold <b>svarer</b> 🙋, og det sidste hold <b>kan stjæle</b> 🦊. Rollerne går på skift.</li>
+  <li>Holdet, der svarer, vælger et felt. Værten holder telefonen, læser spørgsmålet højt og kan se svaret.</li>
+  <li>Holdet svarer <b>højt</b> inden tiden er gået (30 sek., i Lynrunden 15 sek.). Rigtigt giver pointene.</li>
+  <li>Forkert eller pas: Det sidste hold får 15 sek. til at <b>stjæle</b> pointene. Forkert koster ikke noget.</li>
+  <li><b>Dobbelt op</b> 🎲: Skjulte felter. Holdet satser selv – rigtigt giver indsatsen, forkert koster den. Ingen kan stjæle.</li>
+  <li><b>Tættest på</b>: Begge hold siger et tal. Det tætteste hold får pointene.</li>
+  <li><b>Joker 💡</b>: Hvert hold har 2 hints hele aftenen. Med hint giver spørgsmålet halve point.</li>
+  <li>Ny runde: Holdet med færrest point starter.</li>
+  <li><b>Finalen</b>: Alle hold satser i hemmelighed og skriver svaret på papir. Rigtigt giver indsatsen, forkert koster den.</li>
+  <li>Uafgjort: Et omspil – tættest på vinder.</li>
+  <li>Tryk ↶ Fortryd, hvis værten kommer til at trykke forkert.</li></ul>`)}
+function showMenu(){modal(`<h2>Menu</h2><div class="list">${S.teams.map((t,i)=>`<div class="tm"><b>${tn(i)}</b><div class="row"><button class="small" data-i="${i}" data-d="-100">−100</button><button class="small" data-i="${i}" data-d="100">+100</button></div></div>`).join('')}</div>
+  <p class="mut">Ret pointene, hvis der er sket en fejl.</p><button class="bad" id="reset">Start et helt nyt spil</button>`);
+  $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{act(()=>S.teams[+b.dataset.i].score+= +b.dataset.d)});
+  $('reset').onclick=()=>{if(confirm('Slette spillet og starte forfra?')){S=fresh();save();$('modal').classList.add('hide');render()}}}
+
+S=load()||fresh();if(!S.hist)S.hist=[];render();
+</script>
+</body>
+</html>
