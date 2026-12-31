@@ -66,3 +66,89 @@ test('Nytårs-Jeopardy: prøvespillet har samme kategorier med andre spørgsmål
   expect(await page.locator('.qtext').textContent()).toBe(q);
   expect(errors).toEqual([]);
 });
+
+// Tavle + én telefon pr. hold. ?bc forbinder siderne i samme browser (BroadcastChannel) i stedet for over nettet.
+test('Nytårs-Jeopardy med telefoner: hele spillet fra tavle og 3 telefoner, svaret kun hos værten', async ({ context }) => {
+  test.setTimeout(240_000);
+  const errors = [];
+  const open = async (url, w, h) => {
+    const p = await context.newPage();
+    await p.setViewportSize({ width: w, height: h });
+    p.on('pageerror', e => errors.push(e.message));
+    p.on('dialog', d => d.accept());
+    await p.goto(url);
+    return p;
+  };
+  let tv = await open('/nytaar/?bc', 1024, 768);
+  await tv.locator('#net').check();
+  const code = (await tv.locator('.code').textContent()).trim();
+  expect(code).toMatch(/^[A-Z]{4}$/);
+  const phones = [];
+  for (let i = 0; i < 3; i++) {
+    const p = await open(`/nytaar/?hold=${code}&bc`, 390, 844);
+    await p.locator(`[data-t="${i}"]`).click();
+    phones.push(p);
+  }
+  await expect(tv.locator('.on')).toHaveCount(3);
+  await tv.locator('#go').click();
+  const role = async p => {
+    const c = (await p.locator('.sc.me').getAttribute('class')) || '';
+    return /\bh\b/.test(c) ? 'h' : /\ba\b/.test(c) ? 'a' : 's';
+  };
+  let questions = 0, reloaded = false;
+  for (let step = 0; step < 400; step++) {
+    await tv.waitForTimeout(120);
+    const ph = await tv.evaluate(() => document.querySelector('.dd') ? 'dd' : document.querySelector('.end') ? 'end'
+      : document.querySelector('.tile') ? 'board' : document.querySelector('h1')?.textContent || (document.querySelector('.qcard') ? 'q' : '?'));
+    if (ph === 'end') break;
+    if (ph.includes('Runde') || ph.includes('slut')) { await tv.locator('#go').click(); continue; }
+    if (ph.includes('Uafgjort')) { await tv.locator('button.ok[data-i]').first().click(); continue; }
+    if (ph.includes('Nytårsfinalen') && (await tv.locator('#go').isEnabled().catch(() => false)) && await phones[0].locator('#sgo').count() === 0) {
+      await tv.locator('#go').click(); continue;
+    }
+    // finalen: indsats og svar på telefonerne, dom på tavlen
+    if (await phones[0].locator('#sgo').count() && ph.includes('Nytårsfinalen')) {
+      for (const p of phones) { if (await p.locator('#sgo').count()) { await p.locator('[data-d="500"]').click(); await p.locator('#sgo').click(); } }
+      continue;
+    }
+    if (await phones[0].locator('#fans').count()) {
+      for (const [i, p] of phones.entries()) { await p.locator('#fans').fill('Svar ' + i); await p.locator('#cfa').click(); }
+      await expect(tv.locator('.fact', { hasText: 'har svaret' })).toHaveCount(3);
+      await tv.locator('#go').click();
+      await expect(tv.locator('.a', { hasText: 'Svar 2' })).toBeVisible();
+      for (let i = 0; i < 3; i++) await tv.locator(`[data-i="${i}"][data-v="${i % 2}"]`).click();
+      await tv.locator('#go').click(); continue;
+    }
+    const R = {};
+    for (const p of phones) R[await role(p)] = p;
+    if (!R.a || !R.h || !R.s) continue;
+    if (ph === 'board') {
+      const t = R.a.locator('.tile:not(.used)');
+      if (await t.count()) { await t.first().click(); await expect(tv.locator('.tile')).toHaveCount(0); }
+      continue;
+    }
+    if (ph === 'dd') { await R.a.locator('#sgo').click(); continue; }
+    if (await R.h.locator('#cnext').count()) {
+      if (!reloaded && questions === 6) {
+        // tavlen genindlæses midt i spillet: telefonerne finder den igen
+        reloaded = true;
+        await tv.reload();
+        await expect(tv.locator('.sc .n', { hasText: '📱' })).toHaveCount(3, { timeout: 20_000 });
+      }
+      await R.h.locator('#cnext').click(); questions++; continue;
+    }
+    if (await R.h.locator('[data-j], [data-c]').count()) {
+      // svaret står kun hos værten
+      expect(await R.h.locator('.ans').count()).toBe(1);
+      expect(await R.a.locator('.ans').count()).toBe(0);
+      expect(await R.s.locator('.ans').count()).toBe(0);
+      expect(await tv.locator('.ans:visible').count()).toBe(0);
+      await R.h.locator(questions % 3 ? '[data-j="1"], [data-c="a"]' : '[data-j="0"], [data-c="b"]').first().click();
+      continue;
+    }
+  }
+  await expect(tv.locator('.end')).toBeVisible();
+  for (const p of phones) await expect(p.locator('.end')).toBeVisible();
+  expect(questions).toBe(80);
+  expect(errors).toEqual([]);
+});
