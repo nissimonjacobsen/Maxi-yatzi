@@ -6,7 +6,9 @@
    Test: ?bc bruger BroadcastChannel i samme browser, ?ps=vært:port en lokal PeerJS-server. */
 const NBC=URLQ.has('bc'),NPS=URLQ.get('ps'),PFX='nyt26'+(PROVE?'p':'')+'-';
 function peerOpts(){if(!NPS)return{debug:0};const[h,p]=NPS.split(':');return{host:h,port:+p||9000,path:'/',secure:false,debug:0}}
-const joinUrl=()=>location.href.split(/[?#]/)[0]+'?hold='+S.code+(PROVE?'&prove':'')+(GALLA?'':'&klassisk')+(NBC?'&bc':'')+(NPS?'&ps='+NPS:'');
+// enhederne taler aldrig direkte sammen: alt går via beskedserverne. Direkte forbindelse (PeerJS) kun til test med ?p2p eller ?ps
+const P2P=URLQ.has('p2p')||!!URLQ.get('ps');
+const joinUrl=()=>location.href.split(/[?#]/)[0]+'?hold='+S.code+(PROVE?'&prove':'')+(GALLA?'':'&klassisk')+(NBC?'&bc':'')+(NPS?'&ps='+NPS:'')+(URLQ.has('p2p')?'&p2p':'')+(URLQ.get('mq')?'&mq='+encodeURIComponent(URLQ.get('mq')):'');
 const PHASES=['board','dd','q','steal','rev'];
 
 /* ================= tavlen ================= */
@@ -16,12 +18,20 @@ function netStatus(t){NSTAT=t;const e=$('nstat');if(e)e.textContent=t}
 function netHas(i){for(const c of CONNS)if(c.team===i)return true;return false}
 function mkConn(send){const c={team:null,seen:Date.now(),send:o=>{try{send(o)}catch(e){}}};c.close=()=>{if(CONNS.delete(c)&&S)render()};return c}
 function netHost(){if(HOST)return;if(!S.code){S.code=mkCode();save()}
-  if(NBC){const ch=new BroadcastChannel(PFX+S.code),vc={};HOST=ch;
-    ch.onmessage=e=>{const m=e.data;if(!m||m.to)return;let c=vc[m.from];
-      if(m.open){if(c)c.close();c=vc[m.from]=mkConn(d=>ch.postMessage({to:m.from,d}));hostConn(c);return}
-      if(m.close){if(c)c.close();delete vc[m.from];return}
-      if(c)hostMsg(c,m.d)};netStatus('Klar');return}
-  hostStart()}
+  if(NBC){const ch=new BroadcastChannel(PFX+S.code);HOST=ch;ch.onmessage=busHost(m=>ch.postMessage(m));netStatus('Klar');return}
+  if(P2P)hostStart();relayStart()}
+function busHost(post){const vc={};return e=>{const m=e.data;if(!m||m.to||!m.from)return;let c=vc[m.from];
+  const mk=()=>{const k=mkConn(d=>post({to:m.from,d,via:k.via}));k.via=m.via;return k};
+  if(m.open){if(c)c.close();c=vc[m.from]=mk();hostConn(c);return}
+  if(m.close){if(c)c.close();delete vc[m.from];return}
+  // ukendt afsender, fx efter tavlen er genindlæst: telefonen kendes igen på sin første besked
+  if(!c){c=vc[m.from]=mk();CONNS.add(c)}
+  c.via=m.via;hostMsg(c,m.d)}}
+// reserveforbindelsen: tavlen lytter altid også via MQTT-brokerne
+let RH=null;const relayBase=()=>'nyt26/'+PFX+S.code;
+function relayStart(){if(NBC||typeof relayHost!=='function')return;if(RH&&RH.code===S.code)return;if(RH)RH.close();
+  netStatus('Forbinder til beskedserverne…');
+  RH=relayHost(relayBase(),busHost(m=>RH&&RH.postMessage(m)),n=>netStatus(n?'Klar – telefonerne kan forbinde (via '+n+' af '+RELAYS.length+' beskedservere)':'Ingen forbindelse til beskedserverne – prøver igen…'));RH.code=S.code}
 function hostStart(){const start=hostStart;const p=new Peer(PFX+S.code,peerOpts());HOST=p;
     p.on('open',()=>netStatus('Klar – telefonerne kan forbinde'));
     p.on('connection',dc=>{const c=mkConn(d=>{if(dc.open)dc.send(d)});
@@ -34,19 +44,21 @@ function hostStart(){const start=hostStart;const p=new Peer(PFX+S.code,peerOpts(
   p.on('open',()=>{IDFAIL=0})}
 let IDFAIL=0;
 // vagthund: tavlen holder selv forbindelsen i live (fx efter iPad'en har sovet)
-function hostWatch(){if(!S||!S.net||NBC)return;if(!HOST){hostStart();return}
+function hostWatch(){if(!S||!S.net||NBC)return;relayStart();if(!P2P){for(const c of[...CONNS])if(Date.now()-c.seen>12000)c.close();return}if(!HOST){hostStart();return}
   if(HOST.destroyed){HOST=null;hostStart()}else if(HOST.disconnected){netStatus('Forbinder igen…');try{HOST.reconnect()}catch(e){HOST.destroy();HOST=null;hostStart()}}
   for(const c of[...CONNS])if(Date.now()-c.seen>12000)c.close()}
 setInterval(hostWatch,4000);
 // en skjult tavle-fane slipper koden, så den synlige fane kan bruge den
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(CLIENT)cConnect(true);else hostWatch()}
-  else if(!CLIENT&&HOST&&HOST.destroy&&!NBC){HOST.destroy();HOST=null;for(const c of[...CONNS])c.close()}});
-function hostRestart(){if(NBC)return;for(const c of[...CONNS])c.close();if(HOST&&HOST.destroy)HOST.destroy();HOST=null;netStatus('Genstarter…');setTimeout(hostStart,1500)}
+  else if(!CLIENT&&!NBC&&(HOST||RH)){if(HOST&&HOST.destroy)HOST.destroy();HOST=null;if(RH){RH.close();RH=null}for(const c of[...CONNS])c.close()}});
+function hostRestart(){if(NBC)return;for(const c of[...CONNS])c.close();if(HOST&&HOST.destroy)HOST.destroy();HOST=null;if(RH){RH.close();RH=null}netStatus('Genstarter…');setTimeout(hostStart,1500)}
 function hostConn(c){CONNS.add(c);sendTo(c);render()}
 function sendTo(c){c.send({t:'view',v:view(c.team)})}
 let syncT=0;function netSync(){if(!S||!S.net)return;for(const c of CONNS)sendTo(c);syncT=Date.now()}
 setInterval(()=>{if(S&&S.net&&Date.now()-syncT>2500)netSync()},1000);
-function hostMsg(c,m){if(!m||typeof m!=='object')return;c.seen=Date.now();if(!CONNS.has(c))CONNS.add(c);if(m.t==='ping')return;
+function hostMsg(c,m){if(!m||typeof m!=='object')return;c.seen=Date.now();if(!CONNS.has(c))CONNS.add(c);
+  // en telefon, tavlen ikke kender holdet for (fx efter genindlæsning), melder sit hold i hvert ping
+  if(m.t==='ping'){if(c.team==null&&Number.isInteger(m.team))m={t:'hello',team:m.team};else return}
   if(m.t==='hello'){const t=m.team;c.team=(Number.isInteger(t)&&t>=0&&t<3)?t:null;
     // en ny telefon overtager holdet (fx hvis den gamle har mistet forbindelsen)
     if(c.team!=null)for(const o of CONNS)if(o!==c&&o.team===c.team){o.team=null;o.send({t:'kicked'})}
@@ -97,15 +109,20 @@ function netModal(){modal(`<h2>📱 Telefoner</h2>${netPanel()}
   $('man').onchange=e=>{S.manual=e.target.checked;save();render()};$('hrs').onclick=()=>{hostRestart();$('modal').classList.add('hide')}}
 
 /* ================= holdets telefon ================= */
-let cNF=false,cHad=false,cKick='',cPend=null,CV=null,CC=null,CT=null,CSIG='',cLast=0,cPeer=null,cBC=null,cMsg='Forbinder til tavlen…',cTmp=null,cDraft='',cPrevRole='',cRebet=false;
+let cMode=P2P&&!URLQ.has('relay')?'p2p':'relay',cRel=null,cRelIdx=0,cRelId=Math.random().toString(36).slice(2,10),cSince=0,cNF=false,cHad=false,cKick='',cPend=null,CV=null,CC=null,CT=null,CSIG='',cLast=0,cPeer=null,cBC=null,cMsg='Forbinder til tavlen…',cTmp=null,cDraft='',cPrevRole='',cRebet=false;
 const CKEY='nyt26-hold-'+CLIENT;
 function clientInit(){document.body.classList.add('client');const t=sessionStorage.getItem(CKEY);CT=t==null||t===''?null:+t;
-  document.title='Nytårs-Jeopardy · hold';cConnect();setInterval(()=>{if(CC)CC.send({t:'ping'});if(Date.now()-cLast>(cHad?9000:25000))cConnect(true)},2000);setInterval(cTick,250);cRender()}
+  document.title='Nytårs-Jeopardy · hold';cConnect();setInterval(()=>{if(CC)CC.send({t:'ping',team:CT});
+    // ingen direkte forbindelse efter 9 sek.: skift til reserveforbindelsen
+    
+    if(Date.now()-cLast>(cHad?9000:(cMode==='relay'?12000:25000))){if(cMode==='relay')cRelIdx++;cConnect(true)}},2000);setInterval(cTick,250);cRender()}
 function cConnect(force){cLast=Date.now();
   if(NBC){if(cBC){try{cBC.postMessage({from:cBC.id,close:1});cBC.close()}catch(e){}}
     const ch=new BroadcastChannel(PFX+CLIENT);ch.id=Math.random().toString(36).slice(2);cBC=ch;
     ch.onmessage=e=>{if(e.data&&e.data.to===ch.id)cData(e.data.d)};CC={send:d=>ch.postMessage({from:ch.id,d})};
     ch.postMessage({from:ch.id,open:1});CC.send({t:'hello',team:CT});return}
+  cSince=Date.now();cGot=false;
+  if(cMode==='relay'){if(cPeer){try{cPeer.destroy()}catch(e){}cPeer=null}cRelay();return}
   // ingen svar fra tavlen: start helt forfra med en ny forbindelse
   if(force&&cPeer){try{cPeer.destroy()}catch(e){}cPeer=null;CC=null}
   if(!cPeer||cPeer.destroyed){cStep('1/3 Forbinder til internet-serveren…');cPeer=new Peer(peerOpts());const p=cPeer;
@@ -114,16 +131,23 @@ function cConnect(force){cLast=Date.now();
       :e.type==='browser-incompatible'?'Denne browser kan ikke forbinde. Prøv Safari eller Chrome.':'Ingen forbindelse til serveren ('+e.type+') – prøver igen…';cRender();
       if(['network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy()}})}
   else if(cPeer.open)cDial()}
+let cGot=false;
+function cRelay(){if(cRel){try{cRel.postMessage({from:cRel.id,close:1});cRel.close()}catch(e){}}CC=null;
+  cStep('Forbinder til beskedserver '+(cRelIdx%RELAYS.length+1)+' af '+RELAYS.length+'…');
+  const r=relayClient('nyt26/'+PFX+CLIENT,cRelId,cRelIdx,e=>{const m=e.data;if(m&&m.to===cRelId&&cRel===r)cData(m.d)},
+    ()=>{if(cRel!==r)return;r.postMessage({from:cRelId,open:1});CC={send:d=>r.postMessage({from:cRelId,d})};CC.send({t:'hello',team:CT});
+      cStep('Forbundet til beskedserveren – venter på tavlen med koden '+CLIENT+'… (er spillet åbent på iPad\'en med fluebenet sat?)');if(cPend&&Date.now()-cPend.at<20000)CC.send({t:'cmd',c:cPend.c,x:cPend.x,id:cPend.id})},
+    ()=>{if(cRel===r)CC=null});cRel=r}
 function cStep(t){if(!cHad||!CC){cMsg=t;cRender()}}
 function cDial(){cNF=false;const dc=cPeer.connect(PFX+CLIENT,{reliable:true,serialization:'json'});
   setTimeout(()=>{if(!dc.open&&!cHad&&!cNF)cStep('3/3 Opretter forbindelse til tavlen… Bliver det ved: tjek at iPad\'en står med fluebenet "Hvert hold har sin egen telefon", og at telefonen er på samme wifi.')},2500);
   dc.on('open',()=>{CC={send:d=>{if(dc.open)dc.send(d)},dc};cMsg=cHad?'':'Forbundet – venter på tavlen…';CC.send({t:'hello',team:CT});
     if(cPend&&Date.now()-cPend.at<20000)CC.send({t:'cmd',c:cPend.c,x:cPend.x,id:cPend.id})});
   dc.on('data',cData);dc.on('close',()=>{if(CC&&CC.dc===dc){CC=null;cMsg='Forbindelsen blev afbrudt – forbinder igen…';cRender()}})}
-addEventListener('pagehide',()=>{if(cBC)cBC.postMessage({from:cBC.id,close:1});if(HOST&&HOST.destroy)HOST.destroy()});
+addEventListener('pagehide',()=>{if(cRel)try{cRel.postMessage({from:cRel.id,close:1})}catch(e){}if(cBC)cBC.postMessage({from:cBC.id,close:1});if(HOST&&HOST.destroy)HOST.destroy()});
 function cData(m){cLast=Date.now();if(!m)return;
   if(m.t==='kicked'){CT=null;sessionStorage.setItem(CKEY,'');cKick='En anden telefon har overtaget holdet. Vælg hold igen, hvis det var en fejl.';CSIG='';cRender();return}if(m.t==='ack'){if(cPend&&cPend.id===m.id){cPend=null;CSIG=''}return}
-  if(m.t!=='view')return;cHad=true;CV=m.v;CV.got=Date.now();if(cMsg){cMsg='';CSIG=''}
+  if(m.t!=='view')return;cHad=true;cGot=true;CV=m.v;CV.got=Date.now();if(cMsg){cMsg='';CSIG=''}
   const sig=JSON.stringify(CV,(k,x)=>k==='left'||k==='got'?undefined:x);if(sig!==CSIG){CSIG=sig;cRender()}}
 // hvert tryk sendes til tavlen; kommer der ikke svar, forbinder telefonen igen og sender trykket igen
 function cSend(c,x){cPend={c,x,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};

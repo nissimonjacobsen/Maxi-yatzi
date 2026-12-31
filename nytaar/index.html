@@ -94,11 +94,11 @@ textarea{font:inherit;border-radius:10px;border:2px solid #3a55b8;background:#0e
 <canvas id="fx"></canvas>
 <div id="modal" class="modal hide"><div class="box" id="mbox"></div></div>
 <script>/* ?prove: prøvespil med spørgsmål fra 2025 · ?hold=KODE: et holds telefon */
-const URLQ=new URLSearchParams(location.search),PROVE=URLQ.has('prove'),CLIENT=URLQ.get('hold'),FACIT=URLQ.has('facit'),NETOK=URLQ.has('net')||URLQ.has('bc');
+const URLQ=new URLSearchParams(location.search),PROVE=URLQ.has('prove'),CLIENT=URLQ.get('hold'),FACIT=URLQ.has('facit'),NETOK=true;
 // Midnatsgalla-grafikken er standard; ?klassisk giver det enkle udseende
 const GALLA=!URLQ.has('klassisk');if(GALLA)document.write('<link rel="stylesheet" href="nytaar-galla.css">');
 if(!CLIENT)document.write('<script src="'+(PROVE?'sp-prove.js':'sp.js')+'"><\/script>')</script>
-<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="net.js"></script><script src="facit.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script>
+<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="relay.js"></script><script src="net.js"></script><script src="facit.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script>
 <script>
 'use strict';
 /* Nytårs-Jeopardy 2026 – ét spil på én enhed. 3 hold. Værtsrollen går på skift:
