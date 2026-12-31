@@ -102,7 +102,7 @@ const URLQ=new URLSearchParams(location.search),PROVE=URLQ.has('prove'),CLIENT=U
 // Midnatsgalla-grafikken er standard; ?klassisk giver det enkle udseende
 const GALLA=!URLQ.has('klassisk');if(GALLA)document.write('<link rel="stylesheet" href="nytaar-galla.css">');
 if(!CLIENT)document.write('<script src="'+(PROVE?'sp-prove.js':'sp.js')+'"><\/script>')</script>
-<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="relay.js"></script><script src="net.js"></script><script src="facit.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script>
+<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="relay.js"></script><script src="net.js"></script><script src="facit.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script><script src="local-art.js"></script>
 <script>
 'use strict';
 /* Nytårs-Jeopardy 2026 – ét spil på én enhed. 3 hold. Værtsrollen går på skift:
@@ -191,12 +191,12 @@ function vSetup(a){a.innerHTML=`<h1>🎆 Nytårs-Jeopardy 2026 🎆</h1>
   ${S.net?netPanel():''}`:facitPanel()}
   <div class="tm"><b>⏱ Spillængde</b><div class="row" style="flex-wrap:wrap">${Object.entries(LENS).map(([k,L])=>`<button class="${S.len===k?'gold':''}" data-len="${k}" style="flex:1;min-width:150px">${L.navn} spil<br><span style="font-size:14px;font-weight:500">${L.n} spørgsmål · ${L.tid}</span></button>`).join('')}</div>
     <div class="mut">5 runder og 20 kategorier – ${LENS[S.len].idx.length} spørgsmål pr. kategori, plus finalen</div></div>
-  <button class="gold big" id="go">Start spillet</button><button id="rules">Se reglerne</button>
+  <button class="gold big" id="go">Start spillet</button><button id="rules">Se reglerne</button><button class="small" id="smenu">🖼 Egne svarbilleder</button>
   ${PROVE?'<a href="./" class="center" style="color:var(--gold)">← Tilbage til aftenens spil</a>':'<a href="?prove" class="center" style="color:var(--mut)">Prøv spillet først med spørgsmål fra 2025 →</a>'}`;
   a.querySelectorAll('[data-n]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.n].name=e.value.trim()||'Hold '+(+e.dataset.n+1);save();netSync()});
   if($('net'))$('net').onchange=e=>{S.net=e.target.checked;save();if(S.net)netHost();render()};
   a.querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.p].players=e.value;save()});
-  $('rules').onclick=showRules;
+  $('rules').onclick=showRules;$('smenu').onclick=showMenu;
   a.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{S.len=b.dataset.len;applyLen(S.len);save();render()});
   // aftenens rigtige spørgsmål må ikke blive brugt ved en fejl
   $('go').onclick=()=>{if(!PROVE&&!confirm('Dette er AFTENENS RIGTIGE spil med 2026-spørgsmålene.\n\nVil du prøve spillet, så brug linket "Prøv spillet først".\n\nStart aftenens spil nu?'))return;act(()=>{startRound(0)})}}
@@ -379,7 +379,15 @@ function showRules(){modal(`<h2>Reglerne</h2><ul class="rules">
   <li>Tryk ↶ Fortryd, hvis oplæseren kommer til at trykke forkert.</li>
   <li><b>Med telefoner 📱</b>: Tavlen viser spørgsmål og point. Holdet, der svarer, vælger felt på sin telefon. Oplæserholdet ser svaret og dømmer på sin telefon. I finalen satser og svarer hvert hold på sin egen telefon.</li></ul>`)}
 function showMenu(){modal(`<h2>Menu</h2><div class="list">${S.teams.map((t,i)=>`<div class="tm"><b>${tn(i)}</b><div class="row"><button class="small" data-i="${i}" data-d="-100">−100</button><button class="small" data-i="${i}" data-d="100">+100</button></div></div>`).join('')}</div>
-  <p class="mut">Ret pointene, hvis der er sket en fejl.</p><button class="bad" id="reset">Start et helt nyt spil</button>`);
+  <p class="mut">Ret pointene, hvis der er sket en fejl.</p><div class="tm"><b>🖼 Egne svarbilleder</b><div class="mut">Billeder, der kun gemmes på denne enhed og ikke ligger på nettet. Vælg ZIP-pakken med grafikken (eller løse billeder med navne som r0-c1-q0.jpg). Gælder aftenens spil.</div>
+    <div id="artn" class="mut">${window.LOCALART?LOCALART.size:0} egne billeder på denne enhed</div>
+    <label class="gold" style="display:block;text-align:center;padding:12px;border-radius:12px;cursor:pointer">Vælg ZIP-fil eller billeder<input type="file" id="artf" accept=".zip,application/zip,image/*" multiple style="display:none"></label>
+    <button class="small" id="artc">Fjern egne billeder</button></div>
+  <button class="bad" id="reset">Start et helt nyt spil</button>`);
+  $('artf').onchange=async e=>{const n=$('artn');n.textContent='Læser filen … (det kan tage lidt tid)';
+    try{const k=await localArtImport([...e.target.files],x=>x!=='r0-c2-q1'&&(!window.GALA_HAS||!GALA_HAS.has(x)));n.textContent=k+' billeder tilføjet · '+LOCALART.size+' egne billeder på denne enhed'}
+    catch(x){n.textContent='Kunne ikke læse filen: '+x.message}};
+  $('artc').onclick=async()=>{if(!confirm('Fjern alle egne svarbilleder fra denne enhed?'))return;await localArtClear();$('artn').textContent='0 egne billeder på denne enhed'};
   $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{act(()=>S.teams[+b.dataset.i].score+= +b.dataset.d)});
   $('reset').onclick=restart}
 
