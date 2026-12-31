@@ -132,3 +132,8 @@ body.client .gala-reveal-art img{max-height:160px}
 #app>:not(.grid){flex-shrink:0}
 body:not(.client) .gala-reveal-art img{max-height:min(24vh,230px)}
 @media(orientation:landscape){body:not(.client) .gala-reveal-art img{max-height:17vh}body:not(.client) .gala-reveal-art{max-width:520px}}
+
+/* pointtal centreret i felterne */
+.tile{display:flex;align-items:center;justify-content:center;line-height:1;padding:0}
+/* ved facit fylder spørgsmålet mindre, så svar og Næste kan ses */
+body[data-ph=rev] .qtext{font-size:clamp(17px,2.3vw,28px)}body[data-ph=rev] .qcard{padding:12px 20px;gap:6px}body[data-ph=rev] .fact{padding:8px 12px}

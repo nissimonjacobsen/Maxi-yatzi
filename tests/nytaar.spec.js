@@ -216,3 +216,23 @@ test('Nytårs-Jeopardy: grafikken viser kun svarbillede efter afsløring', async
   expect(errors).toEqual([]);
   expect(bad).toEqual([]);
 });
+
+test('Nytårs-Jeopardy: omspillets vinder får guldmedaljen, og svarbilledet ligger under Næste', async ({ page }) => {
+  await page.goto('/nytaar/?prove');
+  await page.evaluate(() => localStorage.setItem('nytaar-prove', JSON.stringify({ v: 1, ph: 'tie', teams: [
+    { name: 'A', players: '', score: 5000, hints: 0 }, { name: 'B', players: '', score: 5000, hints: 0 }, { name: 'C', players: '', score: 100, hints: 0 }],
+    r: 5, used: {}, swap: {}, dd: {}, k: 80, off: 0, cur: null, fin: null, tb: 0, win: null, hist: [] })));
+  await page.reload();
+  await page.locator('button.ok[data-i="1"]').click();
+  await expect(page.locator('.end')).toContainText('B vinder');
+  await expect(page.locator('.list .fact').first()).toContainText('🥇 B');
+  // midnat er et fast tidspunkt
+  expect(await page.evaluate(() => MIDNAT.getFullYear() + '-' + MIDNAT.getMonth() + '-' + MIDNAT.getDate())).toBe('2027-0-1');
+  // svarbilledet kommer efter Næste-knappen
+  await page.evaluate(() => localStorage.removeItem('nytaar-prove'));
+  await page.reload();
+  await page.locator('#go').click();
+  await page.locator('[data-k="0-0"]').click();
+  await page.locator('#yes').click();
+  await expect(page.locator('#go + .gala-reveal-art img')).toHaveCount(1);
+});

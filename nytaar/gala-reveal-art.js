@@ -5,7 +5,8 @@
  const allowed=/^(r\d+-c\d+-(q\d+|res\d+)|final|tie\d+)$/;
  window.galaRevealArt=function(root,opt){
    if(!root||!opt||!['rev','frev'].includes(opt.phase))return;
-   const anchor=root.querySelector('.ans:not(.ctl)')||root.querySelector('.ans');
+   // på tavlen kommer billedet efter Næste-knappen, så knappen altid er synlig
+   const anchor=root.querySelector('#go')||root.querySelector('.ans:not(.ctl)')||root.querySelector('.ans');
    if(!anchor||anchor.dataset.artAttached)return;
    const key=String(opt.key||'');if(!allowed.test(key))return;
    let file;

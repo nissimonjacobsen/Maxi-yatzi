@@ -143,13 +143,14 @@ function topBar(){const t=$('top');if(S.ph==='setup'){t.innerHTML='';$('info').i
 function restart(){if(!confirm(`⚠️ GENSTART ${PROVE?'PRØVESPILLET':'AFTENENS SPIL'}?\n\nAlle point, runder og brugte spørgsmål bliver slettet, og spillet starter forfra fra runde 1.\nHoldnavne og telefoner beholdes.\n\nDet kan ikke fortrydes.`))return;
   const keep={teams:S.teams.map(t=>({...fresh().teams[0],name:t.name,players:t.players})),net:S.net,code:S.code,manual:S.manual};
   S={...fresh(),...keep};save();$('modal').classList.add('hide');render()}
-function toMid(){const n=new Date(),m=new Date(n.getFullYear()+1,0,1);return m-n}
+// fast mål: midnat til 2027 (lokal tid), så nedtællingen ikke springer videre til 2028
+const MIDNAT=new Date(2027,0,1,0,0,0);function toMid(){return MIDNAT-new Date()}
 function hms(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')}
 function clock(){const c=$('clock');if(!c)return;const n=new Date();c.textContent=n.toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})+(toMid()<6*3600e3?' · '+hms(toMid())+' til midnat':'')}
 
 /* ---------- skærme ---------- */
 function render(){topBar();const a=$('app');
-  ({setup:vSetup,board:vBoard,dd:vDD,q:vQ,steal:vSteal,rev:vRev,rend:vRoundEnd,fbet:vFBet,fq:vFQ,frev:vFRev,tie:vTie,end:vEnd}[S.ph])(a);galaArt(a);document.body.classList.toggle('net',!!S.net);document.body.classList.toggle('manual',!!S.manual);tick();netSync()}
+  ({setup:vSetup,board:vBoard,dd:vDD,q:vQ,steal:vSteal,rev:vRev,rend:vRoundEnd,fbet:vFBet,fq:vFQ,frev:vFRev,tie:vTie,end:vEnd}[S.ph])(a);galaArt(a);document.body.dataset.ph=S.ph;document.body.classList.toggle('net',!!S.net);document.body.classList.toggle('manual',!!S.manual);tick();netSync()}
 
 // grafik: kategorifotos og – først når facit er afsløret – et billede af svaret
 function galaArt(a){if(!GALLA)return;try{galaCategoryArt(a);
@@ -261,7 +262,8 @@ function vRev(a){const q=qOf(S.cur.k),ro=roles(),r=S.cur.res,nxt=(ro.h+1)%3;
   <div class="foot"><span class="src">${q.src?'Kilde: '+esc(q.src):''}</span><button class="small" id="undo">↶ Fortryd</button></div>`;
   $('go').onclick=()=>act(next);foot()}
 function next(){S.k++;S.cur=null;const left=R().cats.some((c,ci)=>c.qs.some((_,i)=>!S.used[S.r+':'+ci+'-'+i]));S.ph=left?'board':'rend'}
-function standings(){return S.teams.map((t,i)=>({...t,i})).sort((x,y)=>y.score-x.score)}
+// ved lige point står vinderen af omspillet øverst
+function standings(){return S.teams.map((t,i)=>({...t,i})).sort((x,y)=>y.score-x.score||(x.i===S.win?-1:y.i===S.win?1:0))}
 function vRoundEnd(a){const last=S.r>=QUIZ.rounds.length-1;
   a.innerHTML=`<h1>Runde ${S.r+1} er slut!</h1><div class="list">${standings().map((t,j)=>`<div class="fact" style="display:flex;justify-content:space-between;font-size:22px"><span>${['🥇','🥈','🥉'][j]} ${esc(t.name)}</span><b>${fmt(t.score)}</b></div>`).join('')}</div>
   <button class="gold big" id="go">${last?'Videre til Nytårsfinalen 🎆':'Start runde '+(S.r+2)+': '+esc(QUIZ.rounds[S.r+1].title)}</button>
