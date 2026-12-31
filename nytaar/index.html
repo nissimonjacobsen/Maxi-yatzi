@@ -95,8 +95,10 @@ textarea{font:inherit;border-radius:10px;border:2px solid #3a55b8;background:#0e
 <div id="modal" class="modal hide"><div class="box" id="mbox"></div></div>
 <script>/* ?prove: prøvespil med spørgsmål fra 2025 · ?hold=KODE: et holds telefon */
 const URLQ=new URLSearchParams(location.search),PROVE=URLQ.has('prove'),CLIENT=URLQ.get('hold');
+// grafikken (Midnatsgalla) slås til med &galla, indtil den er godkendt
+const GALLA=URLQ.has('galla');if(GALLA)document.write('<link rel="stylesheet" href="nytaar-galla.css">');
 if(!CLIENT)document.write('<script src="'+(PROVE?'sp-prove.js':'sp.js')+'"><\/script>')</script>
-<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="net.js"></script>
+<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="net.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script>
 <script>
 'use strict';
 /* Nytårs-Jeopardy 2026 – ét spil på én enhed. 3 hold. Værtsrollen går på skift:
@@ -147,8 +149,13 @@ function clock(){const c=$('clock');if(!c)return;const n=new Date();c.textConten
 
 /* ---------- skærme ---------- */
 function render(){topBar();const a=$('app');
-  ({setup:vSetup,board:vBoard,dd:vDD,q:vQ,steal:vSteal,rev:vRev,rend:vRoundEnd,fbet:vFBet,fq:vFQ,frev:vFRev,tie:vTie,end:vEnd}[S.ph])(a);document.body.classList.toggle('net',!!S.net);document.body.classList.toggle('manual',!!S.manual);tick();netSync()}
+  ({setup:vSetup,board:vBoard,dd:vDD,q:vQ,steal:vSteal,rev:vRev,rend:vRoundEnd,fbet:vFBet,fq:vFQ,frev:vFRev,tie:vTie,end:vEnd}[S.ph])(a);galaArt(a);document.body.classList.toggle('net',!!S.net);document.body.classList.toggle('manual',!!S.manual);tick();netSync()}
 
+// grafik: kategorifotos og – først når facit er afsløret – et billede af svaret
+function galaArt(a){if(!GALLA)return;try{galaCategoryArt(a);
+  if(S.ph==='rev'&&S.cur){const[ci,qi]=S.cur.k.split('-').map(Number),sw=S.swap[S.r+':'+S.cur.k];
+    galaRevealArt(a,{phase:'rev',mode:PROVE?'2025':'2026',key:'r'+S.r+'-c'+ci+'-'+(sw==null?'q'+qi:'res'+sw)})}
+  else if(S.ph==='frev')galaRevealArt(a,{phase:'frev',mode:PROVE?'2025':'2026',key:'final'})}catch(e){}}
 function vSetup(a){a.innerHTML=`<h1>🎆 Nytårs-Jeopardy 2026 🎆</h1>
   ${PROVE?'<div class="banner o">PRØVESPIL – samme kategorier, men spørgsmål fra 2025. Aftenens spil bliver ikke rørt.</div>':''}
   <p class="center mut">Danmark i ${PROVE?'2025':'2026'} · 5 runder · 3 hold · ${S.net?'én telefon pr. hold':'én telefon, der går på skift'}</p>

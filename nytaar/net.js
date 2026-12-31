@@ -6,7 +6,7 @@
    Test: ?bc bruger BroadcastChannel i samme browser, ?ps=vært:port en lokal PeerJS-server. */
 const NBC=URLQ.has('bc'),NPS=URLQ.get('ps'),PFX='nyt26'+(PROVE?'p':'')+'-';
 function peerOpts(){if(!NPS)return{debug:0};const[h,p]=NPS.split(':');return{host:h,port:+p||9000,path:'/',secure:false,debug:0}}
-const joinUrl=()=>location.href.split(/[?#]/)[0]+'?hold='+S.code+(PROVE?'&prove':'')+(NBC?'&bc':'')+(NPS?'&ps='+NPS:'');
+const joinUrl=()=>location.href.split(/[?#]/)[0]+'?hold='+S.code+(PROVE?'&prove':'')+(GALLA?'&galla':'')+(NBC?'&bc':'')+(NPS?'&ps='+NPS:'');
 const PHASES=['board','dd','q','steal','rev'];
 
 /* ================= tavlen ================= */
@@ -176,6 +176,7 @@ function cRender(){const y=scrollY;requestAnimationFrame(()=>scrollTo(0,y));cons
     case 'tie':h=`<h1>Uafgjort!</h1><p class="center">Omspillet foregår på tavlen.</p>`;break;
     case 'end':h=`<div class="end">${v.win===CT?'🏆 I vandt! 🏆':'🏆 '+T(v.win)+' vinder!'}</div><p class="center">Godt nytår! 🎆</p>`;if(v.win===CT)burst(80);break}
   a.innerHTML=(cMsg?`<div class="banner o">${esc(cMsg)} <button class="small" id="crc3">↻ Forbind igen</button></div>`:'')+(cPend?'<div class="banner wait">Sender…</div>':'')+h;
+  if(GALLA)try{galaCategoryArt(a)}catch(e){}
   if($('crc3'))$('crc3').onclick=cReconnect;if(cPend)a.querySelectorAll('button:not(#crc3)').forEach(b=>b.disabled=true);
   a.querySelectorAll('.tile:not(.used)').forEach(b=>b.onclick=()=>cSend('pick',b.dataset.k));
   a.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>cSend('judge',b.dataset.j==='1'));
