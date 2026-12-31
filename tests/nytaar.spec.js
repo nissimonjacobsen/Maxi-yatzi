@@ -50,15 +50,21 @@ test('Nytårs-Jeopardy: hold, felt, rigtigt/forkert, stjæl, fortryd og spillet 
 test('Nytårs-Jeopardy: prøvespillet har samme kategorier med andre spørgsmål og gemmes for sig', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  // aftenens spil spørger, før det starter
+  const asked = [];
+  page.on('dialog', d => { asked.push(d.message()); d.accept(); });
   await page.goto('/nytaar/');
   await page.locator('#go').click();
   const cats = await page.locator('.ch').allTextContents();
   await page.locator('[data-k="0-0"]').click();
   const q = await page.locator('.qtext').textContent();
+  expect(asked.join()).toContain('AFTENENS RIGTIGE');
   await page.goto('/nytaar/?prove');
   await expect(page.locator('.banner.o')).toContainText('PRØVESPIL');
   await page.locator('#go').click();
   expect(await page.locator('.ch').allTextContents()).toEqual(cats);
+  expect(asked.length).toBe(1);
+  await expect(page.locator('#info')).toContainText('PRØVESPIL 2025');
   await page.locator('[data-k="0-0"]').click();
   expect(await page.locator('.qtext').textContent()).not.toBe(q);
   // aftenens spil er ikke rørt: det står stadig på samme spørgsmål
@@ -151,4 +157,42 @@ test('Nytårs-Jeopardy med telefoner: hele spillet fra tavle og 3 telefoner, sva
   for (const p of phones) await expect(p.locator('.end')).toBeVisible();
   expect(questions).toBe(80);
   expect(errors).toEqual([]);
+});
+
+test('Nytårs-Jeopardy med telefoner: en ny telefon kan overtage et hold', async ({ context }) => {
+  const errors = [];
+  const open = async url => { const p = await context.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto(url); return p; };
+  const tv = await open('/nytaar/?bc');
+  await tv.locator('#net').check();
+  const code = (await tv.locator('.code').textContent()).trim();
+  const old = await open(`/nytaar/?hold=${code}&bc`);
+  await old.locator('[data-t="0"]').click();
+  await expect(old.locator('.sc.me')).toHaveCount(1);
+  // en ny telefon vælger samme hold: den overtager, og den gamle får besked
+  const neu = await open(`/nytaar/?hold=${code}&bc`);
+  await expect(neu.locator('[data-t="0"]')).toContainText('overtage');
+  await neu.locator('[data-t="0"]').click();
+  await expect(neu.locator('.sc.me')).toHaveCount(1);
+  await expect(old.locator('.banner.o')).toContainText('overtaget');
+  await expect(old.locator('[data-t="0"]')).toBeVisible();
+  await expect(tv.locator('.on')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Nytårs-Jeopardy: genstart fra tavlen advarer og beholder holdnavne', async ({ page }) => {
+  const asked = [];
+  page.on('dialog', d => { asked.push(d.message()); d.accept(); });
+  await page.goto('/nytaar/?prove');
+  await page.locator('[data-n="1"]').fill('Raketterne');
+  await page.locator('#go').click();
+  await page.locator('[data-k="0-0"]').click();
+  await page.locator('#yes').click();
+  await page.locator('#go').click();
+  await expect(page.locator('.tile.used')).toHaveCount(1);
+  await page.locator('#rst').click();
+  expect(asked.pop()).toContain('GENSTART PRØVESPILLET');
+  await expect(page.locator('[data-n="1"]')).toHaveValue('Raketterne');
+  await page.locator('#go').click();
+  await expect(page.locator('.tile.used')).toHaveCount(0);
+  expect(await page.locator('.sc .p').allTextContents()).toEqual(['0', '0', '0']);
 });
