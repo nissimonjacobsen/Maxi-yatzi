@@ -46,3 +46,23 @@ test('Nytårs-Jeopardy: hold, felt, rigtigt/forkert, stjæl, fortryd og spillet 
   await expect(page.locator('.tile.used')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+test('Nytårs-Jeopardy: prøvespillet har samme kategorier med andre spørgsmål og gemmes for sig', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/nytaar/');
+  await page.locator('#go').click();
+  const cats = await page.locator('.ch').allTextContents();
+  await page.locator('[data-k="0-0"]').click();
+  const q = await page.locator('.qtext').textContent();
+  await page.goto('/nytaar/?prove');
+  await expect(page.locator('.banner.o')).toContainText('PRØVESPIL');
+  await page.locator('#go').click();
+  expect(await page.locator('.ch').allTextContents()).toEqual(cats);
+  await page.locator('[data-k="0-0"]').click();
+  expect(await page.locator('.qtext').textContent()).not.toBe(q);
+  // aftenens spil er ikke rørt: det står stadig på samme spørgsmål
+  await page.goto('/nytaar/');
+  expect(await page.locator('.qtext').textContent()).toBe(q);
+  expect(errors).toEqual([]);
+});
