@@ -5,7 +5,7 @@
 function facitInit(){
   const FK='nytaar-facit-'+(PROVE?'prove':'2026');
   let F;try{F=JSON.parse(localStorage.getItem(FK))||{}}catch(e){F={}}
-  F.used=F.used||{};F.r=F.r??0;
+  F.used=F.used||{};F.r=F.r??0;F.len=LENS[F.len]?F.len:'kort';applyLen(F.len);
   const saveF=()=>{try{localStorage.setItem(FK,JSON.stringify(F))}catch(e){}};
   const a=$('app');document.body.classList.add('facit');
   const st=document.createElement('style');st.textContent=`
@@ -27,9 +27,11 @@ function facitInit(){
       <div class="fg" style="grid-template-columns:repeat(${nc},1fr)">`+r.cats.map(c=>`<div class="ch">${esc(c.name)}</div>`).join('');
     for(let i=0;i<nq;i++)for(let c=0;c<nc;c++){const q=r.cats[c].qs[i],k=F.r+':'+c+'-'+i;
       g+=q?`<button class="tile${F.used[k]?' used':''}" data-k="${c}-${i}">${fmt(q.v)}</button>`:'<div></div>'}
-    a.innerHTML=g+`</div><button class="small" id="clr">Fjern alle markeringer</button>
+    a.innerHTML=g+`</div><div class="tm"><b>⏱ Spillængde – vælg det samme som på tavlen</b><div class="ftabs">${Object.entries(LENS).map(([k,L])=>`<button data-len="${k}" class="${F.len===k?'on':''}">${L.navn} (${L.n})</button>`).join('')}</div></div>
+      <button class="small" id="clr">Fjern alle markeringer</button>
       <a href="${PROVE?'?facit':'?facit&prove'}" class="center mut" style="font-size:13px">${PROVE?'Skift til aftenens facit (2026)':'Skift til prøvespillets facit (2025)'}</a>`;
     bindTabs();
+    a.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{if(b.dataset.len===F.len)return;F.len=b.dataset.len;F.used={};applyLen(F.len);saveF();board()});
     a.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{F.open=b.dataset.k;F.used[F.r+':'+F.open]=1;saveF();detail()});
     $('clr').onclick=()=>{if(confirm('Fjern alle markeringer af brugte felter på denne telefon?')){F.used={};saveF();board()}}}
   function bindTabs(){a.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const v=b.dataset.r;F.r=/^\d$/.test(v)?+v:v;F.open=null;saveF();board()})}

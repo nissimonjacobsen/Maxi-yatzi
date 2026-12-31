@@ -8,6 +8,7 @@ test('Nytårs-Jeopardy: hold, felt, rigtigt/forkert, stjæl, fortryd og spillet 
   page.on('dialog', d => d.accept());
   await page.goto('/nytaar/');
   await page.locator('[data-n="0"]').fill('Raketterne');
+  await page.locator('[data-len="lang"]').click();
   await page.locator('#go').click();
   // spørgsmålenes tavle: 4 kategorier × 4 felter
   await expect(page.locator('.tile')).toHaveCount(16);
@@ -96,6 +97,7 @@ test('Nytårs-Jeopardy med telefoner: hele spillet fra tavle og 3 telefoner, sva
     phones.push(p);
   }
   await expect(tv.locator('.on')).toHaveCount(3);
+  await tv.locator('[data-len="lang"]').click();
   await tv.locator('#go').click();
   const role = async p => {
     const c = (await p.locator('.sc.me').getAttribute('class')) || '';
@@ -235,4 +237,32 @@ test('Nytårs-Jeopardy: omspillets vinder får guldmedaljen, og svarbilledet lig
   await page.locator('[data-k="0-0"]').click();
   await page.locator('#yes').click();
   await expect(page.locator('#go + .gala-reveal-art img')).toHaveCount(1);
+});
+
+test('Nytårs-Jeopardy: spillængde kort/mellem/lang – kort er standard og valget huskes', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => d.accept());
+  await page.goto('/nytaar/?prove');
+  await expect(page.locator('[data-len].gold')).toHaveAttribute('data-len', 'kort');
+  for (const [len, n, vals] of [['kort', 8, '100/200'], ['mellem', 12, '100/200/300'], ['lang', 16, '100/200/300/400']]) {
+    await page.locator(`[data-len="${len}"]`).click();
+    await page.reload();
+    await expect(page.locator('[data-len].gold')).toHaveAttribute('data-len', len);
+    // runde 5 har stadig højere point end runde 1
+    expect(await page.evaluate(() => QUIZ.rounds[0].cats[0].qs.map(q => q.v).join('/'))).toBe(vals);
+    expect(await page.evaluate(() => QUIZ.rounds[4].cats[0].qs[0].v)).toBe(500);
+    await page.locator('#go').click();
+    await expect(page.locator('.tile')).toHaveCount(n);
+    await page.reload();
+    await expect(page.locator('.tile')).toHaveCount(n);
+    await page.evaluate(() => { localStorage.removeItem('nytaar-prove'); });
+    await page.reload();
+  }
+  // facit-siden kan vælge samme længde
+  await page.goto('/nytaar/?facit&prove');
+  await expect(page.locator('.tile')).toHaveCount(8);
+  await page.locator('[data-len="mellem"]').click();
+  await expect(page.locator('.tile')).toHaveCount(12);
+  expect(errors).toEqual([]);
 });
