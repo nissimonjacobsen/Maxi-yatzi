@@ -77,6 +77,13 @@ input[type=range]{padding:0;accent-color:var(--gold);height:40px}
 .on{color:var(--ok)}.off{color:var(--mut)}
 textarea{font:inherit;border-radius:10px;border:2px solid #3a55b8;background:#0e1c52;color:#fff;padding:10px 12px;width:100%;min-height:90px}
 .me{border-color:#fff!important}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rl{border-radius:14px;padding:10px 8px;text-align:center;background:var(--card);border:3px solid transparent}
+.rl .k{font-size:clamp(12px,2.2vw,16px);color:var(--mut);font-weight:700}
+.rl .t{font-size:clamp(17px,3.6vw,30px);font-weight:900;line-height:1.1;overflow-wrap:anywhere}
+.rl.h{border-color:#8b9be0}.rl.a{border-color:var(--gold)}.rl.a .t{color:var(--gold)}.rl.s{border-color:#ff9f43}.rl.s .t{color:#ff9f43}
+.rl.now{background:#3a2a05;box-shadow:0 0 0 3px var(--gold) inset;animation:pul .7s infinite alternate}
+.rl.dim{opacity:.45}
 </style>
 </head>
 <body>
@@ -98,7 +105,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const QUIZ=CLIENT?null:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(SP),(c,i)=>c.charCodeAt(0)^(7+i%5))));
 const KEY=PROVE?'nytaar-prove':'nytaar-2026';
-const ROLE={h:'🎤 Vært',a:'🙋 Svarer',s:'🦊 Kan stjæle'};
+const ROLE={h:'🎤 Oplæser',a:'🙋 Svarer',s:'🦊 Hvis forkert'};
 let S=null;
 function fresh(){return{v:1,ph:'setup',teams:[0,1,2].map(i=>({name:['Hold Guld','Hold Sølv','Hold Bobler'][i],players:'',score:0,hints:2})),r:0,used:{},swap:{},dd:{},k:0,off:0,cur:null,fin:null,tb:0,win:null,hist:[]}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
@@ -160,14 +167,15 @@ function startRound(r){S.r=r;S.ph='board';S.cur=null;
   S.dd[r]=pick}
 
 function vBoard(a){const r=R(),ro=roles(),nc=r.cats.length,nq=Math.max(...r.cats.map(c=>c.qs.length));
-  let g=`<div class="who"><b>${tn(ro.a)}</b> vælger et felt</div><div class="mut center">${tn(ro.h)} er vært${S.net?' – svaret står på deres telefon':' og holder telefonen'}</div>
+  let g=`${rolesStrip()}<div class="mut center">${S.net?`<b>${tn(ro.a)}</b> vælger felt på deres telefon`:`${tn(ro.h)} holder telefonen`}</div>
   <div class="grid" style="grid-template-columns:repeat(${nc},1fr);grid-template-rows:auto repeat(${nq},1fr)">`;
   g+=r.cats.map(c=>`<div class="ch">${esc(c.name)}</div>`).join('');
   for(let i=0;i<nq;i++)for(let c=0;c<nc;c++){const q=r.cats[c].qs[i],k=c+'-'+i,u=S.used[S.r+':'+k];
     g+=q?`<button class="tile${u?' used':''}" data-k="${k}" ${u?'disabled':''} aria-label="${esc(r.cats[c].name)} ${q.v}">${u?'':fmt(q.v)}</button>`:'<div></div>'}
   g+=`</div><div class="foot"><button class="small" id="undo" ${S.hist.length?'':'disabled'}>↶ Fortryd</button><button class="small" id="rules">Regler</button><button class="small" id="menu">Menu</button></div>`;
   a.innerHTML=g;
-  a.querySelectorAll('.tile:not(.used)').forEach(b=>b.onclick=()=>act(()=>pickTile(b.dataset.k)));
+  // med telefoner vælger kun holdet på tur – på deres egen telefon
+  a.querySelectorAll('.tile:not(.used)').forEach(b=>{if(S.net&&!S.manual){b.style.cursor='default';return}b.onclick=()=>act(()=>pickTile(b.dataset.k))});
   foot()}
 function foot(){const u=$('undo');if(u)u.onclick=undo;const r=$('rules');if(r)r.onclick=showRules;const m=$('menu');if(m)m.onclick=showMenu}
 function pickTile(k){const q=qOf(k),cat=R().cats[+k.split('-')[0]],dd=(S.dd[S.r]||[]).includes(k);
@@ -176,7 +184,7 @@ function pickTile(k){const q=qOf(k),cat=R().cats[+k.split('-')[0]],dd=(S.dd[S.r]
 function ddMax(){const t=S.teams[roles().a],top=Math.max(...R().cats.flatMap(c=>c.qs.map(q=>q.v)));return Math.max(t.score,top,500)}
 function startQ(){S.ph='q';S.cur.until=Date.now()+R().time*1000;S.cur.show=false}
 
-function vDD(a){const ro=roles(),mx=ddMax();a.innerHTML=`<div class="dd">DOBBELT OP!</div>
+function vDD(a){const ro=roles(),mx=ddMax();a.innerHTML=`<div class="dd">DOBBELT OP!</div>${rolesStrip()}
   <div class="who"><b>${tn(ro.a)}</b> satser – højst ${fmt(mx)} point</div>
   <div class="netonly banner">${tn(ro.a)} sætter indsatsen på deres telefon</div>
   <div class="ctl"><div class="stake" id="stv">${fmt(S.cur.stake)}</div>
@@ -188,18 +196,21 @@ function vDD(a){const ro=roles(),mx=ddMax();a.innerHTML=`<div class="dd">DOBBELT
   $('st').oninput=e=>set(+e.target.value);a.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>set(S.cur.stake+ +b.dataset.d));
   $('go').onclick=()=>act(startQ)}
 
+function rolesStrip(){const ro=roles(),c=S.cur||{},stl=S.ph==='steal',cl=c.closest,dd=c.dd;
+  const box=(cls,k,i,extra='')=>`<div class="rl ${cls}${extra}"><div class="k">${k}</div><div class="t">${tn(i)}</div></div>`;
+  return `<div class="roles">${box('h','🎤 Læser op'+(S.net?' · ser svaret':''),ro.h)}${box('a',S.ph==='board'?'🙋 Vælger og svarer':cl?'🙋 Gætter':'🙋 Svarer',ro.a,stl?' dim':S.ph==='q'?' now':'')}${dd?`<div class="rl s dim"><div class="k">🎲 Dobbelt op</div><div class="t">Ingen kan stjæle</div></div>`:box('s',cl?'🦊 Gætter også':stl?'🦊 Svarer nu!':'🦊 Svarer, hvis forkert',ro.s,stl?' now':'')}</div>`}
 function qHead(){const cat=R().cats[+S.cur.k.split('-')[0]];return `<div class="qmeta"><span>${esc(cat.name)}</span><span>${S.cur.dd?'Dobbelt op · '+fmt(S.cur.stake):fmt(S.cur.v)}</span></div>`}
-function ansBox(q,c='ctl'){return S.cur.show?`<div class="ans ${c}"><div class="mut">Svar (kun for værten)</div><div class="a">${esc(q.a)}</div>${q.acc?`<div>Godkend også: ${esc(q.acc)}</div>`:''}</div>`
-  :`<button id="show" class="${c}">👁 Vis svaret (kun værten)</button>`}
+function ansBox(q,c='ctl'){return S.cur.show?`<div class="ans ${c}"><div class="mut">Svar (kun for oplæseren)</div><div class="a">${esc(q.a)}</div>${q.acc?`<div>Godkend også: ${esc(q.acc)}</div>`:''}</div>`
+  :`<button id="show" class="${c}">👁 Vis svaret (kun oplæseren)</button>`}
 function vQ(a){const q=qOf(S.cur.k),ro=roles(),t=S.teams[ro.a],c=S.cur;
   a.innerHTML=`<div class="qcard">${qHead()}<div class="qtext">${esc(q.q)}</div></div>
-  <div class="timer" id="tm"></div>
+  ${rolesStrip()}<div class="timer" id="tm"></div>
   ${c.closest?`<div class="banner">Tættest på! ${tn(ro.a)} og ${tn(ro.s)} siger hver et tal</div>`:`<div class="banner">${tn(ro.a)} svarer højt</div>`}
   ${c.hint?`<div class="hintbox">💡 Hint: ${esc(q.h)}</div>`:''}
   ${ansBox(q)}
   ${c.closest?`<div class="row ctl"><button class="ok" id="w_a">${tn(ro.a)} var tættest</button><button class="ok" id="w_s">${tn(ro.s)} var tættest</button></div><button id="w_b" class="ctl">Lige tæt – begge får point</button>`
    :`<div class="row ctl"><button class="ok big" id="yes">✓ Rigtigt</button><button class="bad big" id="no">✗ Forkert / pas</button></div>`}
-  <div class="netonly banner o" style="font-size:16px">${S.cur.closest?'':`🎤 ${tn(ro.h)} dømmer på deres telefon`}</div>
+  <div class="netonly banner o" style="font-size:16px">${S.cur.closest?'':`🎤 ${tn(ro.h)} dømmer – kun de kan se svaret`}</div>
   <div class="foot ctl"><button class="small" id="hint" ${c.hint||c.closest||c.dd||t.hints<1||!q.h?'disabled':''}>💡 Joker: hint (${t.hints} tilbage, halve point)</button>
   <button class="small" id="swap" ${hasRes()?'':'disabled'}>Byt spørgsmål</button><button class="small" id="undo">↶ Fortryd</button></div>`;
   if($('show'))$('show').onclick=()=>{S.cur.show=true;save();render()};
@@ -218,7 +229,7 @@ function judge(ok){const ro=roles();
 function closest(ts){const v=S.cur.v;ts.forEach(i=>S.teams[i].score+=v);S.cur.res={t:ts,d:v};S.ph='rev';beep('ok');burst()}
 function vSteal(a){const q=qOf(S.cur.k),ro=roles(),v=S.cur.hint?half(S.cur.v):S.cur.v;
   a.innerHTML=`<div class="qcard">${qHead()}<div class="qtext">${esc(q.q)}</div></div>
-  <div class="banner o">🦊 ${tn(ro.s)} kan stjæle ${fmt(v)} point!</div><div class="timer" id="tm"></div>
+  ${rolesStrip()}<div class="banner o">🦊 Forkert! Nu må ${tn(ro.s)} svare – ${fmt(v)} point</div><div class="timer" id="tm"></div>
   ${S.cur.hint?`<div class="hintbox">💡 Hint: ${esc(q.h)}</div>`:''}${ansBox(q)}
   <div class="row ctl"><button class="ok big" id="yes">✓ Rigtigt</button><button class="bad big" id="no">✗ Forkert / pas</button></div>
   <div class="foot ctl"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
@@ -232,7 +243,7 @@ function vRev(a){const q=qOf(S.cur.k),ro=roles(),r=S.cur.res,nxt=(ro.h+1)%3;
   <div class="ans"><div class="mut">Det rigtige svar</div><div class="a">${esc(q.a)}</div></div>
   <div class="res" style="color:${r.d<0?'var(--bad)':r.t.length?'var(--ok)':'var(--mut)'}">${txt}${r.stole?' 🦊':''}</div>
   ${q.f?`<div class="fact">🗞️ ${esc(q.f)}</div>`:''}
-  <div class="banner">${S.net?`Næste vært: <b>${tn(nxt)}</b>`:`Giv telefonen videre til <b>${tn(nxt)}</b> – de er værter nu`}</div>
+  <div class="banner">${S.net?`Næste oplæser: <b>${tn(nxt)}</b>`:`Giv telefonen videre til <b>${tn(nxt)}</b> – de læser op nu`}</div>
   <button class="gold big" id="go">Næste</button>
   <div class="foot"><span class="src">${q.src?'Kilde: '+esc(q.src):''}</span><button class="small" id="undo">↶ Fortryd</button></div>`;
   $('go').onclick=()=>act(next);foot()}
@@ -304,8 +315,8 @@ let fxOn=false;function fxLoop(){fxOn=true;fc.clearRect(0,0,fx.width,fx.height);
 /* ---------- regler og menu ---------- */
 function modal(html){$('mbox').innerHTML=html+'<button class="gold" id="mclose">Luk</button>';$('modal').classList.remove('hide');$('mclose').onclick=()=>$('modal').classList.add('hide')}
 function showRules(){modal(`<h2>Reglerne</h2><ul class="rules">
-  <li><b>3 hold.</b> For hvert spørgsmål er ét hold <b>vært</b> 🎤, ét hold <b>svarer</b> 🙋, og det sidste hold <b>kan stjæle</b> 🦊. Rollerne går på skift.</li>
-  <li>Holdet, der svarer, vælger et felt. Værten holder telefonen, læser spørgsmålet højt og kan se svaret.</li>
+  <li><b>3 hold.</b> For hvert spørgsmål er ét hold <b>oplæser</b> 🎤, ét hold <b>svarer</b> 🙋, og det sidste hold <b>kan stjæle</b> 🦊. Rollerne går på skift.</li>
+  <li>Holdet, der svarer, vælger et felt. Oplæseren holder telefonen, læser spørgsmålet højt og kan se svaret.</li>
   <li>Holdet svarer <b>højt</b> inden tiden er gået (30 sek., i Lynrunden 15 sek.). Rigtigt giver pointene.</li>
   <li>Forkert eller pas: Det sidste hold får 15 sek. til at <b>stjæle</b> pointene. Forkert koster ikke noget.</li>
   <li><b>Dobbelt op</b> 🎲: Skjulte felter. Holdet satser selv – rigtigt giver indsatsen, forkert koster den. Ingen kan stjæle.</li>
@@ -314,8 +325,8 @@ function showRules(){modal(`<h2>Reglerne</h2><ul class="rules">
   <li>Ny runde: Holdet med færrest point starter.</li>
   <li><b>Finalen</b>: Alle hold satser i hemmelighed og skriver svaret på papir. Rigtigt giver indsatsen, forkert koster den.</li>
   <li>Uafgjort: Et omspil – tættest på vinder.</li>
-  <li>Tryk ↶ Fortryd, hvis værten kommer til at trykke forkert.</li>
-  <li><b>Med telefoner 📱</b>: Tavlen viser spørgsmål og point. Holdet, der svarer, vælger felt på sin telefon. Værtsholdet ser svaret og dømmer på sin telefon. I finalen satser og svarer hvert hold på sin egen telefon.</li></ul>`)}
+  <li>Tryk ↶ Fortryd, hvis oplæseren kommer til at trykke forkert.</li>
+  <li><b>Med telefoner 📱</b>: Tavlen viser spørgsmål og point. Holdet, der svarer, vælger felt på sin telefon. Oplæserholdet ser svaret og dømmer på sin telefon. I finalen satser og svarer hvert hold på sin egen telefon.</li></ul>`)}
 function showMenu(){modal(`<h2>Menu</h2><div class="list">${S.teams.map((t,i)=>`<div class="tm"><b>${tn(i)}</b><div class="row"><button class="small" data-i="${i}" data-d="-100">−100</button><button class="small" data-i="${i}" data-d="100">+100</button></div></div>`).join('')}</div>
   <p class="mut">Ret pointene, hvis der er sket en fejl.</p><button class="bad" id="reset">Start et helt nyt spil</button>`);
   $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{act(()=>S.teams[+b.dataset.i].score+= +b.dataset.d)});
