@@ -28,13 +28,19 @@ function hostStart(){const start=hostStart;const p=new Peer(PFX+S.code,peerOpts(
       dc.on('open',()=>hostConn(c));dc.on('data',d=>hostMsg(c,d));dc.on('close',c.close);dc.on('error',c.close)});
     p.on('disconnected',()=>{netStatus('Forbinder igen…');setTimeout(()=>{if(!p.destroyed)p.reconnect()},1500)});
     p.on('error',e=>{if(e.type==='peer-unavailable')return;netStatus('Ingen forbindelse ('+e.type+') – prøver igen…');
-      if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy();if(HOST===p)HOST=null;setTimeout(()=>{if(!HOST)start()},3000)}})}
+      // koden er optaget (fx af en gammel fane): efter et par forsøg vælges en ny kode og QR-kode
+      if(e.type==='unavailable-id'&&++IDFAIL>=3){IDFAIL=0;S.code=mkCode();save();netStatus('Ny kode: '+S.code+' – scan QR-koden igen');setTimeout(()=>{render();if(S.ph!=='setup')netModal()},50)}
+      if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy();if(HOST===p)HOST=null;setTimeout(()=>{if(!HOST)start()},3000)}})
+  p.on('open',()=>{IDFAIL=0})}
+let IDFAIL=0;
 // vagthund: tavlen holder selv forbindelsen i live (fx efter iPad'en har sovet)
 function hostWatch(){if(!S||!S.net||NBC)return;if(!HOST){hostStart();return}
   if(HOST.destroyed){HOST=null;hostStart()}else if(HOST.disconnected){netStatus('Forbinder igen…');try{HOST.reconnect()}catch(e){HOST.destroy();HOST=null;hostStart()}}
   for(const c of[...CONNS])if(Date.now()-c.seen>12000)c.close()}
 setInterval(hostWatch,4000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(CLIENT)cConnect(true);else hostWatch()}});
+// en skjult tavle-fane slipper koden, så den synlige fane kan bruge den
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(CLIENT)cConnect(true);else hostWatch()}
+  else if(!CLIENT&&HOST&&HOST.destroy&&!NBC){HOST.destroy();HOST=null;for(const c of[...CONNS])c.close()}});
 function hostRestart(){if(NBC)return;for(const c of[...CONNS])c.close();if(HOST&&HOST.destroy)HOST.destroy();HOST=null;netStatus('Genstarter…');setTimeout(hostStart,1500)}
 function hostConn(c){CONNS.add(c);sendTo(c);render()}
 function sendTo(c){c.send({t:'view',v:view(c.team)})}
