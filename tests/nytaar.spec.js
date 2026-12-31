@@ -23,7 +23,7 @@ test('Nytårs-Jeopardy: hold, felt, rigtigt/forkert, stjæl, fortryd og spillet 
   const roleOf = async r => (await page.locator('.sc').evaluateAll((e, r) => e.findIndex(x => x.classList.contains(r)), r));
   const a = await roleOf('a'), s = await roleOf('s');
   await page.locator('#no').click();
-  await expect(page.locator('.banner.o')).toContainText('stjæle');
+  await expect(page.locator('.banner.o')).toContainText('Nu må');
   await page.locator('#yes').click();
   expect(await score(s)).toBe(100);
   expect(await score(a)).toBe(0);

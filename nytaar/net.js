@@ -117,15 +117,16 @@ function cRender(){const a=$('app'),foc=document.activeElement&&document.activeE
   cTop();const v=CV,c=v.cur,me=T(CT);let h='';
   if(v.role&&v.role!==cPrevRole){if(v.role==='h'||(v.role==='a'&&v.ph==='board'))try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}}cPrevRole=v.role||'';
   const qc=()=>`<div class="qcard"><div class="qmeta"><span>${esc(c.cat)}</span><span>${c.dd?'Dobbelt op · '+fmt(c.stake):fmt(c.v)}</span></div><div class="qtext">${esc(c.q)}</div></div>`;
-  const ans=()=>`<div class="ans"><div class="mut">Svar – kun jer kan se det</div><div class="a">${esc(c.a)}</div>${c.acc?`<div>Godkend også: ${esc(c.acc)}</div>`:''}</div>`;
-  const judgeB=`<div class="row"><button class="ok big" data-j="1">✓ Rigtigt</button><button class="bad big" data-j="0">✗ Forkert / pas</button></div>`;
+  const ans=()=>`<div class="ans"><div class="mut">Svar – kun jer (oplæserne) kan se det</div><div class="a">${esc(c.a)}</div>${c.acc?`<div>Godkend også: ${esc(c.acc)}</div>`:''}</div>`;
+  const judgeB=!v.ro?'':v.ph==='steal'?`<div class="row"><button class="ok big" data-j="1">✓ Rigtigt<br><small>${T(v.ro.s)} får pointene</small></button><button class="bad big" data-j="0">✗ Forkert<br><small>ingen får point</small></button></div>`
+    :`<div class="row"><button class="ok big" data-j="1">✓ Rigtigt<br><small>${T(v.ro.a)} får pointene</small></button><button class="bad big" data-j="0">✗ Forkert / kan ikke svare<br><small>${c&&c.dd?'de mister indsatsen':'→ '+T(v.ro.s)+' får chancen'}</small></button></div>`;
   let bind=null;
   switch(v.ph){
     case 'setup':h=`<h1>Velkommen, ${me}!</h1><p class="center">Telefonen er forbundet. Spillet starter på tavlen.</p><p class="center mut">Hold telefonen klar – den viser, hvad I skal, når det er jeres tur.</p>`;break;
     case 'board':if(v.role==='a'){h=`<div class="who"><b>I vælger et felt!</b></div><div class="grid" style="grid-template-columns:repeat(${v.board.length},1fr);grid-template-rows:auto repeat(${Math.max(...v.board.map(x=>x.qs.length))},1fr)">`+
         v.board.map(x=>`<div class="ch">${esc(x.name)}</div>`).join('');const nq=Math.max(...v.board.map(x=>x.qs.length));
         for(let i=0;i<nq;i++)for(const x of v.board){const q=x.qs[i];h+=q?`<button class="tile${q.used?' used':''}" data-k="${q.k}" ${q.used?'disabled':''}>${q.used?'':fmt(q.v)}</button>`:'<div></div>'}h+='</div>'}
-      else h=`<div class="who"><b>${T(v.ro.a)}</b> vælger et felt</div>${v.role==='h'?'<div class="banner">🎤 I er værter! I får spørgsmålet og svaret her – læs spørgsmålet højt.</div>':'<div class="banner o">🦊 Lyt godt efter – svarer de forkert, kan I stjæle!</div>'}`;break;
+      else h=`<div class="who"><b>${T(v.ro.a)}</b> vælger et felt</div>${v.role==='h'?'<div class="banner">🎤 I læser op! I får spørgsmålet og svaret her – læs spørgsmålet højt.</div>':'<div class="banner o">🦊 Lyt godt efter – svarer de forkert, kan I stjæle!</div>'}`;break;
     case 'dd':if(v.role==='a'){const st=cStake(100,c.ddMax,c.stake,'Vis spørgsmålet',x=>cSend('ddgo',x));h=`<div class="dd">DOBBELT OP!</div><p class="center">Hvor meget tør I satse? Rigtigt giver indsatsen, forkert koster den.</p>`+st.html;bind=st.bind}
       else h=`<div class="dd">DOBBELT OP!</div><div class="who"><b>${T(v.ro.a)}</b> sætter deres indsats…</div>`;break;
     case 'q':h=qc()+`<div class="timer" id="tm"></div>`;
@@ -140,7 +141,7 @@ function cRender(){const a=$('app'),foc=document.activeElement&&document.activeE
     case 'rev':{const r=c.res,txt=r.t.length?r.t.map(i=>`${T(i)} ${r.d>=0?'+':''}${fmt(r.d)}`).join(' · '):'Ingen fik point';
       h=qc()+`<div class="ans"><div class="mut">Det rigtige svar</div><div class="a">${esc(c.a)}</div></div><div class="res" style="color:${r.d<0?'var(--bad)':r.t.length?'var(--ok)':'var(--mut)'}">${txt}</div>${c.f?`<div class="fact">🗞️ ${esc(c.f)}</div>`:''}`;
       if(v.role==='h')h+=`<button class="gold big" id="cnext">Næste spørgsmål</button><div class="foot"><span></span><button class="small" id="cundo">↶ Fortryd</button></div>`;
-      else if(v.next===CT)h+=`<div class="banner">🎤 I er værter på næste spørgsmål</div>`;break}
+      else if(v.next===CT)h+=`<div class="banner">🎤 I læser op på næste spørgsmål</div>`;break}
     case 'rend':h=`<h1>Runden er slut!</h1><p class="center">Se stillingen på tavlen. Næste runde startes på tavlen.</p>`;break;
     case 'fbet':{const F=v.fin;if(F.mine==null||cRebet){const st=cStake(0,F.mx,F.mine||0,'Gem vores indsats',x=>{cRebet=false;cSend('fbet',x)});h=`<h1>🎆 Finalen</h1><div class="qcard"><div class="qmeta"><span>Kategori</span></div><div class="qtext">${esc(F.cat)}</div></div><p class="center">Hvor meget satser I? Hold skærmen skjult for de andre!</p>`+st.html;bind=st.bind}
       else h=`<h1>🎆 Finalen</h1><div class="banner">✓ Jeres indsats er gemt: ${fmt(F.mine)}</div><p class="center mut">Venter på de andre hold…</p><button id="cre">Ret indsats</button>`;break}
