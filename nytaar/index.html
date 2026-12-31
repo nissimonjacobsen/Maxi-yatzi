@@ -94,11 +94,11 @@ textarea{font:inherit;border-radius:10px;border:2px solid #3a55b8;background:#0e
 <canvas id="fx"></canvas>
 <div id="modal" class="modal hide"><div class="box" id="mbox"></div></div>
 <script>/* ?prove: prøvespil med spørgsmål fra 2025 · ?hold=KODE: et holds telefon */
-const URLQ=new URLSearchParams(location.search),PROVE=URLQ.has('prove'),CLIENT=URLQ.get('hold');
+const URLQ=new URLSearchParams(location.search),PROVE=URLQ.has('prove'),CLIENT=URLQ.get('hold'),FACIT=URLQ.has('facit'),NETOK=URLQ.has('net')||URLQ.has('bc');
 // Midnatsgalla-grafikken er standard; ?klassisk giver det enkle udseende
 const GALLA=!URLQ.has('klassisk');if(GALLA)document.write('<link rel="stylesheet" href="nytaar-galla.css">');
 if(!CLIENT)document.write('<script src="'+(PROVE?'sp-prove.js':'sp.js')+'"><\/script>')</script>
-<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="net.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script>
+<script src="peerjs.min.js"></script><script src="qrcode.js"></script><script src="net.js"></script><script src="facit.js"></script><script src="gala-category-art.js"></script><script src="gala-reveal-art.js"></script>
 <script>
 'use strict';
 /* Nytårs-Jeopardy 2026 – ét spil på én enhed. 3 hold. Værtsrollen går på skift:
@@ -148,7 +148,7 @@ function topBar(){const t=$('top');if(S.ph==='setup'){t.innerHTML='';$('info').i
   t.innerHTML=S.teams.map((m,i)=>{const r=ro?(ro.h===i?'h':ro.a===i?'a':ro.s===i?'s':''):'';
     return `<div class="sc ${r}"><div class="n">${S.net?(netHas(i)?'📱 ':'<span class="off">📵</span> '):''}${esc(m.name)}</div><div class="p">${fmt(m.score)}</div><div class="role">${r?ROLE[r]:''}</div></div>`}).join('');
   const rt=(PROVE?'<b style="background:#ff9f43;color:#1a1a1a;padding:2px 8px;border-radius:8px">PRØVESPIL 2025</b> · ':'')+(S.r<QUIZ.rounds.length?`Runde ${S.r+1}/${QUIZ.rounds.length}: <b>${esc(R().title)}</b>`:'<b>Finalen</b>');
-  $('info').innerHTML=`<span>${rt}</span>${S.net?'<button class="netb" id="netb">📱 Telefoner</button>':''}<button class="netb" id="rst">⟲ Genstart</button><span id="clock"></span>`;if($('netb'))$('netb').onclick=netModal;$('rst').onclick=restart;clock()}
+  $('info').innerHTML=`<span>${rt}</span>${S.net?'<button class="netb" id="netb">📱 Telefoner</button>':'<button class="netb" id="fac">🔑 Facit</button>'}<button class="netb" id="rst">⟲ Genstart</button><span id="clock"></span>`;if($('netb'))$('netb').onclick=netModal;if($('fac'))$('fac').onclick=facitModal;$('rst').onclick=restart;clock()}
 // genstart: alt nulstilles, men holdnavne og telefonforbindelsen beholdes
 function restart(){if(!confirm(`⚠️ GENSTART ${PROVE?'PRØVESPILLET':'AFTENENS SPIL'}?\n\nAlle point, runder og brugte spørgsmål bliver slettet, og spillet starter forfra fra runde 1.\nHoldnavne og telefoner beholdes.\n\nDet kan ikke fortrydes.`))return;
   const keep={teams:S.teams.map(t=>({...fresh().teams[0],name:t.name,players:t.players})),net:S.net,code:S.code,manual:S.manual};
@@ -169,15 +169,15 @@ function galaArt(a){if(!GALLA)return;try{galaCategoryArt(a);
   else if(S.ph==='frev')galaRevealArt(a,{phase:'frev',mode:PROVE?'2025':'2026',key:'final'})}catch(e){}}
 function vSetup(a){a.innerHTML=`<h1>🎆 Nytårs-Jeopardy 2026 🎆</h1>
   ${PROVE?'<div class="banner o">PRØVESPIL – samme kategorier, men spørgsmål fra 2025. Aftenens spil bliver ikke rørt.</div>':''}
-  <p class="center mut">Danmark i ${PROVE?'2025':'2026'} · 5 runder · 3 hold · ${S.net?'én telefon pr. hold':'én telefon, der går på skift'}</p>
+  <p class="center mut">Danmark i ${PROVE?'2025':'2026'} · 5 runder · 3 hold · ${S.net?'én telefon pr. hold':'iPad som tavle · facit på oplæserens telefon'}</p>
   <div class="teams">${S.teams.map((t,i)=>`<div class="tm"><label>Holdnavn<input data-n="${i}" value="${esc(t.name)}" maxlength="24"></label>
     <label class="mut">Spillere (valgfrit)<input data-p="${i}" value="${esc(t.players)}" placeholder="fx Anna og Bo" maxlength="60"></label></div>`).join('')}</div>
-  <label class="tm" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="net" ${S.net?'checked':''} style="width:28px;height:28px"><span><b>📱 Hvert hold har sin egen telefon</b><br><span class="mut">Denne skærm (fx iPad) er tavlen, som alle kan se</span></span></label>
-  ${S.net?netPanel():''}
+  ${NETOK?`<label class="tm" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="net" ${S.net?'checked':''} style="width:28px;height:28px"><span><b>📱 Hvert hold har sin egen telefon</b><br><span class="mut">Denne skærm (fx iPad) er tavlen, som alle kan se</span></span></label>
+  ${S.net?netPanel():''}`:facitPanel()}
   <button class="gold big" id="go">Start spillet</button><button id="rules">Se reglerne</button>
   ${PROVE?'<a href="./" class="center" style="color:var(--gold)">← Tilbage til aftenens spil</a>':'<a href="?prove" class="center" style="color:var(--mut)">Prøv spillet først med spørgsmål fra 2025 →</a>'}`;
   a.querySelectorAll('[data-n]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.n].name=e.value.trim()||'Hold '+(+e.dataset.n+1);save();netSync()});
-  $('net').onchange=e=>{S.net=e.target.checked;save();if(S.net)netHost();render()};
+  if($('net'))$('net').onchange=e=>{S.net=e.target.checked;save();if(S.net)netHost();render()};
   a.querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.p].players=e.value;save()});
   $('rules').onclick=showRules;
   // aftenens rigtige spørgsmål må ikke blive brugt ved en fejl
@@ -191,7 +191,7 @@ function startRound(r){S.r=r;S.ph='board';S.cur=null;
   S.dd[r]=pick}
 
 function vBoard(a){const r=R(),ro=roles(),nc=r.cats.length,nq=Math.max(...r.cats.map(c=>c.qs.length));
-  let g=`${rolesStrip()}<div class="mut center">${S.net?`<b>${tn(ro.a)}</b> vælger felt på deres telefon`:`${tn(ro.h)} holder telefonen`}</div>
+  let g=`${rolesStrip()}<div class="mut center">${S.net?`<b>${tn(ro.a)}</b> vælger felt på deres telefon`:`<b>${tn(ro.a)}</b> vælger et felt · 🎤 ${tn(ro.h)} trykker på tavlen og læser op fra facit-telefonen`}</div>
   <div class="grid" style="grid-template-columns:repeat(${nc},1fr);grid-template-rows:auto repeat(${nq},1fr)">`;
   g+=r.cats.map(c=>`<div class="ch">${esc(c.name)}</div>`).join('');
   for(let i=0;i<nq;i++)for(let c=0;c<nc;c++){const q=r.cats[c].qs[i],k=c+'-'+i,u=S.used[S.r+':'+k];
@@ -223,8 +223,11 @@ function vDD(a){const ro=roles(),mx=ddMax();a.innerHTML=`<div class="dd">DOBBELT
 function rolesStrip(){const ro=roles(),c=S.cur||{},stl=S.ph==='steal',cl=c.closest,dd=c.dd;
   const box=(cls,k,i,extra='')=>`<div class="rl ${cls}${extra}"><div class="k">${k}</div><div class="t">${tn(i)}</div></div>`;
   return `<div class="roles">${box('h','🎤 Læser op'+(S.net?' · ser svaret':''),ro.h)}${box('a',S.ph==='board'?'🙋 Vælger og svarer':cl?'🙋 Gætter':'🙋 Svarer',ro.a,stl?' dim':S.ph==='q'?' now':'')}${dd?`<div class="rl s dim"><div class="k">🎲 Dobbelt op</div><div class="t">Ingen kan stjæle</div></div>`:box('s',cl?'🦊 Gætter også':stl?'🦊 Svarer nu!':'🦊 Svarer, hvis forkert',ro.s,stl?' now':'')}</div>`}
-function qHead(){const cat=R().cats[+S.cur.k.split('-')[0]];return `<div class="qmeta"><span>${esc(cat.name)}</span><span>${S.cur.dd?'Dobbelt op · '+fmt(S.cur.stake):fmt(S.cur.v)}</span></div>`}
-function ansBox(q,c='ctl'){return S.cur.show?`<div class="ans ${c}"><div class="mut">Svar (kun for oplæseren)</div><div class="a">${esc(q.a)}</div>${q.acc?`<div>Godkend også: ${esc(q.acc)}</div>`:''}</div>`
+function qHead(){const cat=R().cats[+S.cur.k.split('-')[0]],sw=S.swap[S.r+':'+S.cur.k];return `<div class="qmeta"><span>${esc(cat.name)}${sw!=null?' · <b>Reserve '+(sw+1)+'</b>':''}</span><span>${S.cur.dd?'Dobbelt op · '+fmt(S.cur.stake):fmt(S.cur.v)}</span></div>`}
+// svaret står på oplæserens facit-telefon; tavlen kan vise det i en nødsituation
+function showBtn(){return !S.net&&!S.cur.show?'<button class="small" id="show">👁 Vis svar på tavlen</button>':''}
+function ansBox(q,c='ctl'){if(!S.net&&!S.cur.show)return '';
+  return S.cur.show?`<div class="ans ${c}"><div class="mut">Svar (kun for oplæseren)</div><div class="a">${esc(q.a)}</div>${q.acc?`<div>Godkend også: ${esc(q.acc)}</div>`:''}</div>`
   :`<button id="show" class="${c}">👁 Vis svaret (kun oplæseren)</button>`}
 function vQ(a){const q=qOf(S.cur.k),ro=roles(),t=S.teams[ro.a],c=S.cur;
   a.innerHTML=`<div class="qcard">${qHead()}<div class="qtext">${esc(q.q)}</div></div>
@@ -236,8 +239,8 @@ function vQ(a){const q=qOf(S.cur.k),ro=roles(),t=S.teams[ro.a],c=S.cur;
    :`<div class="row ctl"><button class="ok big" id="yes">✓ Rigtigt</button><button class="bad big" id="no">✗ Forkert / pas</button></div>`}
   <div class="netonly banner o" style="font-size:16px">${S.cur.closest?'':`🎤 ${tn(ro.h)} dømmer – kun de kan se svaret`}</div>
   <div class="foot ctl"><button class="small" id="hint" ${c.hint||c.closest||c.dd||t.hints<1||!q.h?'disabled':''}>💡 Joker: hint (${t.hints} tilbage, halve point)</button>
-  <button class="small" id="swap" ${hasRes()?'':'disabled'}>Byt spørgsmål</button><button class="small" id="undo">↶ Fortryd</button></div>`;
-  if($('show'))$('show').onclick=()=>{S.cur.show=true;save();render()};
+  <button class="small" id="swap" ${hasRes()?'':'disabled'}>Byt spørgsmål</button><button class="small" id="undo">↶ Fortryd</button>${showBtn()}</div>`;
+  if($('show'))$('show').onclick=()=>{if(!S.net&&!confirm('Vis svaret på tavlen, så alle kan se det?'))return;S.cur.show=true;save();render()};
   if(c.closest){$('w_a').onclick=()=>act(()=>closest([ro.a]));$('w_s').onclick=()=>act(()=>closest([ro.s]));$('w_b').onclick=()=>act(()=>closest([ro.a,ro.s]))}
   else{$('yes').onclick=()=>act(()=>judge(true));$('no').onclick=()=>act(()=>judge(false))}
   $('hint').onclick=()=>act(()=>{S.cur.hint=true;S.teams[roles().a].hints--});
@@ -256,8 +259,8 @@ function vSteal(a){const q=qOf(S.cur.k),ro=roles(),v=S.cur.hint?half(S.cur.v):S.
   ${rolesStrip()}<div class="banner o">🦊 Forkert! Nu må ${tn(ro.s)} svare – ${fmt(v)} point</div><div class="timer" id="tm"></div>
   ${S.cur.hint?`<div class="hintbox">💡 Hint: ${esc(q.h)}</div>`:''}${ansBox(q)}
   <div class="row ctl"><button class="ok big" id="yes">✓ Rigtigt</button><button class="bad big" id="no">✗ Forkert / pas</button></div>
-  <div class="foot ctl"><span></span><button class="small" id="undo">↶ Fortryd</button></div>`;
-  if($('show'))$('show').onclick=()=>{S.cur.show=true;save();render()};
+  <div class="foot ctl"><span></span><button class="small" id="undo">↶ Fortryd</button>${showBtn()}</div>`;
+  if($('show'))$('show').onclick=()=>{if(!S.net&&!confirm('Vis svaret på tavlen, så alle kan se det?'))return;S.cur.show=true;save();render()};
   $('yes').onclick=()=>act(()=>stealJudge(true));$('no').onclick=()=>act(()=>stealJudge(false));foot()}
 function stealJudge(ok){const ro=roles(),v=S.cur.hint?half(S.cur.v):S.cur.v;
   if(ok){S.teams[ro.s].score+=v;S.cur.res={t:[ro.s],d:v,stole:1};S.ph='rev';beep('ok');burst()}else{S.cur.res={t:[],d:0};S.ph='rev';beep('bad')}}
@@ -313,10 +316,10 @@ function vFRev(a){const q=QUIZ.final,F=S.fin;a.innerHTML=`<div class="qcard"><di
   $('go').onclick=()=>act(()=>{S.teams.forEach((t,i)=>t.score+=F.ok[i]?F.st[i]:-F.st[i]);const s=standings();S.ph=s[0].score===s[1].score?'tie':'end';if(S.ph==='end')S.win=s[0].i});foot()}
 function vTie(a){S.cur=S.cur||{};const q=QUIZ.tie[S.tb%QUIZ.tie.length],top=standings(),tied=top.filter(t=>t.score===top[0].score);
   a.innerHTML=`<h1>Uafgjort! Omspil</h1><p class="center">${tied.map(t=>esc(t.name)).join(' og ')} har lige mange point. Tættest på vinder!</p>
-  <div class="qcard"><div class="qtext">${esc(q.q)}</div></div>${ansBox(q,'')}
+  <div class="qcard"><div class="qtext">${esc(q.q)}</div></div>${ansBox(q,'')}${showBtn()}
   <div class="list">${tied.map(t=>`<button class="ok big" data-i="${t.i}">${esc(t.name)} var tættest</button>`).join('')}</div>
   <button class="small" id="nq">Nyt omspilsspørgsmål</button>`;
-  if($('show'))$('show').onclick=()=>{S.cur={show:true};save();render()};
+  if($('show'))$('show').onclick=()=>{if(!S.net&&!confirm('Vis svaret på tavlen, så alle kan se det?'))return;S.cur={show:true};save();render()};
   a.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>act(()=>{S.win=+b.dataset.i;S.ph='end'}));$('nq').onclick=()=>act(()=>{S.tb++;S.cur={}})}
 function vEnd(a){a.innerHTML=`<div class="end">🏆 ${tn(S.win)} vinder! 🏆</div>
   <div class="list">${standings().map((t,j)=>`<div class="fact" style="display:flex;justify-content:space-between;font-size:22px"><span>${['🥇','🥈','🥉'][j]} ${esc(t.name)}${t.players?` <span class="mut">(${esc(t.players)})</span>`:''}</span><b>${fmt(t.score)}</b></div>`).join('')}</div>
@@ -357,7 +360,13 @@ function showMenu(){modal(`<h2>Menu</h2><div class="list">${S.teams.map((t,i)=>`
   $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{act(()=>S.teams[+b.dataset.i].score+= +b.dataset.d)});
   $('reset').onclick=restart}
 
-if(CLIENT)clientInit();else{S=load()||fresh();if(!S.hist)S.hist=[];if(S.net)netHost();render()}
+// ingen forbindelse mellem enhederne: tavlen styrer alt, og oplæseren har facit på sin egen telefon (?facit)
+if(FACIT)facitInit();else if(CLIENT)clientInit();else{S=load()||fresh();if(!S.hist)S.hist=[];if(!NETOK)S.net=false;if(S.net)netHost();render()}
+function facitUrl(){return location.href.split(/[?#]/)[0]+'?facit'+(PROVE?'&prove':'')+(GALLA?'':'&klassisk')}
+function facitPanel(){const url=facitUrl();let svg='';try{const q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag(6,2)}catch(e){}
+  return `<div class="tm center"><div><b>🔑 Facit til oplæseren</b></div><div class="mut">Scan med de telefoner, der skal bruges som oplæser-telefon. Telefonen har ingen forbindelse til tavlen: oplæseren trykker på samme felt som på tavlen og ser svaret.</div>
+  <div class="qr">${svg}</div><div class="src" style="text-align:center">${esc(url)}</div></div>`}
+function facitModal(){modal(`<h2>🔑 Facit</h2>${facitPanel()}`)}
 </script>
 </body>
 </html>
