@@ -178,3 +178,21 @@ test('Nytårs-Jeopardy med telefoner: en ny telefon kan overtage et hold', async
   await expect(tv.locator('.on')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('Nytårs-Jeopardy: genstart fra tavlen advarer og beholder holdnavne', async ({ page }) => {
+  const asked = [];
+  page.on('dialog', d => { asked.push(d.message()); d.accept(); });
+  await page.goto('/nytaar/?prove');
+  await page.locator('[data-n="1"]').fill('Raketterne');
+  await page.locator('#go').click();
+  await page.locator('[data-k="0-0"]').click();
+  await page.locator('#yes').click();
+  await page.locator('#go').click();
+  await expect(page.locator('.tile.used')).toHaveCount(1);
+  await page.locator('#rst').click();
+  expect(asked.pop()).toContain('GENSTART PRØVESPILLET');
+  await expect(page.locator('[data-n="1"]')).toHaveValue('Raketterne');
+  await page.locator('#go').click();
+  await expect(page.locator('.tile.used')).toHaveCount(0);
+  expect(await page.locator('.sc .p').allTextContents()).toEqual(['0', '0', '0']);
+});

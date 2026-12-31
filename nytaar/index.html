@@ -136,7 +136,11 @@ function topBar(){const t=$('top');if(S.ph==='setup'){t.innerHTML='';$('info').i
   t.innerHTML=S.teams.map((m,i)=>{const r=ro?(ro.h===i?'h':ro.a===i?'a':ro.s===i?'s':''):'';
     return `<div class="sc ${r}"><div class="n">${S.net?(netHas(i)?'📱 ':'<span class="off">📵</span> '):''}${esc(m.name)}</div><div class="p">${fmt(m.score)}</div><div class="role">${r?ROLE[r]:''}</div></div>`}).join('');
   const rt=(PROVE?'<b style="background:#ff9f43;color:#1a1a1a;padding:2px 8px;border-radius:8px">PRØVESPIL 2025</b> · ':'')+(S.r<QUIZ.rounds.length?`Runde ${S.r+1}/${QUIZ.rounds.length}: <b>${esc(R().title)}</b>`:'<b>Finalen</b>');
-  $('info').innerHTML=`<span>${rt}</span>${S.net?'<button class="netb" id="netb">📱 Telefoner</button>':''}<span id="clock"></span>`;if($('netb'))$('netb').onclick=netModal;clock()}
+  $('info').innerHTML=`<span>${rt}</span>${S.net?'<button class="netb" id="netb">📱 Telefoner</button>':''}<button class="netb" id="rst">⟲ Genstart</button><span id="clock"></span>`;if($('netb'))$('netb').onclick=netModal;$('rst').onclick=restart;clock()}
+// genstart: alt nulstilles, men holdnavne og telefonforbindelsen beholdes
+function restart(){if(!confirm(`⚠️ GENSTART ${PROVE?'PRØVESPILLET':'AFTENENS SPIL'}?\n\nAlle point, runder og brugte spørgsmål bliver slettet, og spillet starter forfra fra runde 1.\nHoldnavne og telefoner beholdes.\n\nDet kan ikke fortrydes.`))return;
+  const keep={teams:S.teams.map(t=>({...fresh().teams[0],name:t.name,players:t.players})),net:S.net,code:S.code,manual:S.manual};
+  S={...fresh(),...keep};save();$('modal').classList.add('hide');render()}
 function toMid(){const n=new Date(),m=new Date(n.getFullYear()+1,0,1);return m-n}
 function hms(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')}
 function clock(){const c=$('clock');if(!c)return;const n=new Date();c.textContent=n.toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})+(toMid()<6*3600e3?' · '+hms(toMid())+' til midnat':'')}
@@ -332,7 +336,7 @@ function showRules(){modal(`<h2>Reglerne</h2><ul class="rules">
 function showMenu(){modal(`<h2>Menu</h2><div class="list">${S.teams.map((t,i)=>`<div class="tm"><b>${tn(i)}</b><div class="row"><button class="small" data-i="${i}" data-d="-100">−100</button><button class="small" data-i="${i}" data-d="100">+100</button></div></div>`).join('')}</div>
   <p class="mut">Ret pointene, hvis der er sket en fejl.</p><button class="bad" id="reset">Start et helt nyt spil</button>`);
   $('mbox').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{act(()=>S.teams[+b.dataset.i].score+= +b.dataset.d)});
-  $('reset').onclick=()=>{if(confirm('Slette spillet og starte forfra?')){S=fresh();save();$('modal').classList.add('hide');render()}}}
+  $('reset').onclick=restart}
 
 if(CLIENT)clientInit();else{S=load()||fresh();if(!S.hist)S.hist=[];if(S.net)netHost();render()}
 </script>
