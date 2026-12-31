@@ -6,7 +6,7 @@
    Test: ?bc bruger BroadcastChannel i samme browser, ?ps=vært:port en lokal PeerJS-server. */
 const NBC=URLQ.has('bc'),NPS=URLQ.get('ps'),PFX='nyt26'+(PROVE?'p':'')+'-';
 function peerOpts(){if(!NPS)return{debug:0};const[h,p]=NPS.split(':');return{host:h,port:+p||9000,path:'/',secure:false,debug:0}}
-const joinUrl=()=>location.href.split(/[?#]/)[0]+'?hold='+S.code+(PROVE?'&prove':'')+(GALLA?'&galla':'')+(NBC?'&bc':'')+(NPS?'&ps='+NPS:'');
+const joinUrl=()=>location.href.split(/[?#]/)[0]+'?hold='+S.code+(PROVE?'&prove':'')+(GALLA?'':'&klassisk')+(NBC?'&bc':'')+(NPS?'&ps='+NPS:'');
 const PHASES=['board','dd','q','steal','rev'];
 
 /* ================= tavlen ================= */

@@ -197,11 +197,11 @@ test('Nytårs-Jeopardy: genstart fra tavlen advarer og beholder holdnavne', asyn
   expect(await page.locator('.sc .p').allTextContents()).toEqual(['0', '0', '0']);
 });
 
-test('Nytårs-Jeopardy: grafik (&galla) viser kun svarbillede efter afsløring', async ({ page }) => {
+test('Nytårs-Jeopardy: grafikken viser kun svarbillede efter afsløring', async ({ page }) => {
   const errors = [], bad = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) bad.push(r.url()); });
-  await page.goto('/nytaar/?prove&galla');
+  await page.goto('/nytaar/?prove');
   await page.locator('#go').click();
   await expect(page.locator('.ch[data-gala-cat]')).toHaveCount(4);
   await page.locator('[data-k="0-0"]').click();
@@ -209,8 +209,8 @@ test('Nytårs-Jeopardy: grafik (&galla) viser kun svarbillede efter afsløring',
   await expect(page.locator('.gala-reveal-art')).toHaveCount(0);
   await page.locator('#yes').click();
   await expect(page.locator('.gala-reveal-art img')).toHaveCount(1);
-  // uden &galla: ingen grafik
-  await page.goto('/nytaar/?prove');
+  // ?klassisk: ingen grafik
+  await page.goto('/nytaar/?prove&klassisk');
   await expect(page.locator('.gala-reveal-art')).toHaveCount(0);
   await expect(page.locator('.ch[data-gala-cat]')).toHaveCount(0);
   expect(errors).toEqual([]);
