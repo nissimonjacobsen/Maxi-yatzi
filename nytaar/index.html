@@ -47,6 +47,7 @@ h1{font-size:clamp(26px,6vw,46px);color:var(--gold);text-align:center;letter-spa
 .timer{font-size:clamp(34px,9vw,64px);font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
 .timer.low{color:var(--bad);animation:pul .5s infinite alternate}
 @keyframes pul{to{transform:scale(1.08)}}
+.timer.out{color:var(--bad);font-size:clamp(24px,6vw,40px)}
 .ans{background:#0e1c52;border:2px dashed var(--gold);border-radius:14px;padding:12px 14px}
 .ans .a{font-size:clamp(22px,5vw,34px);font-weight:900;color:var(--gold)}
 .hintbox{background:#3b2a00;border-radius:12px;padding:10px 12px;color:#ffe9a8}
@@ -134,7 +135,7 @@ function topBar(){const t=$('top');if(S.ph==='setup'){t.innerHTML='';$('info').i
   const ro=['board','dd','q','steal','rev'].includes(S.ph)?roles():null;
   t.innerHTML=S.teams.map((m,i)=>{const r=ro?(ro.h===i?'h':ro.a===i?'a':ro.s===i?'s':''):'';
     return `<div class="sc ${r}"><div class="n">${S.net?(netHas(i)?'📱 ':'<span class="off">📵</span> '):''}${esc(m.name)}</div><div class="p">${fmt(m.score)}</div><div class="role">${r?ROLE[r]:''}</div></div>`}).join('');
-  const rt=(PROVE?'<b style="color:#ff9f43">PRØVE</b> · ':'')+(S.r<QUIZ.rounds.length?`Runde ${S.r+1}/${QUIZ.rounds.length}: <b>${esc(R().title)}</b>`:'<b>Finalen</b>');
+  const rt=(PROVE?'<b style="background:#ff9f43;color:#1a1a1a;padding:2px 8px;border-radius:8px">PRØVESPIL 2025</b> · ':'')+(S.r<QUIZ.rounds.length?`Runde ${S.r+1}/${QUIZ.rounds.length}: <b>${esc(R().title)}</b>`:'<b>Finalen</b>');
   $('info').innerHTML=`<span>${rt}</span>${S.net?'<button class="netb" id="netb">📱 Telefoner</button>':''}<span id="clock"></span>`;if($('netb'))$('netb').onclick=netModal;clock()}
 function toMid(){const n=new Date(),m=new Date(n.getFullYear()+1,0,1);return m-n}
 function hms(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')}
@@ -157,7 +158,8 @@ function vSetup(a){a.innerHTML=`<h1>🎆 Nytårs-Jeopardy 2026 🎆</h1>
   $('net').onchange=e=>{S.net=e.target.checked;save();if(S.net)netHost();render()};
   a.querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>{S.teams[+e.dataset.p].players=e.value;save()});
   $('rules').onclick=showRules;
-  $('go').onclick=()=>act(()=>{startRound(0)})}
+  // aftenens rigtige spørgsmål må ikke blive brugt ved en fejl
+  $('go').onclick=()=>{if(!PROVE&&!confirm('Dette er AFTENENS RIGTIGE spil med 2026-spørgsmålene.\n\nVil du prøve spillet, så brug linket "Prøv spillet først".\n\nStart aftenens spil nu?'))return;act(()=>{startRound(0)})}}
 function startRound(r){S.r=r;S.ph='board';S.cur=null;
   // holdet med færrest point svarer først i den nye runde
   let lo=0;S.teams.forEach((t,i)=>{if(t.score<S.teams[lo].score)lo=i});S.off=((lo-1-S.k)%3+3)%3;
@@ -302,7 +304,7 @@ function vEnd(a){a.innerHTML=`<div class="end">🏆 ${tn(S.win)} vinder! 🏆</d
 let lastLeft=null;
 function tick(){if(!S)return;clock();const tm=$('tm');
   if(tm){const until=S.ph==='fq'?S.fin.until:S.cur&&S.cur.until;const left=Math.ceil(((until||0)-Date.now())/1000);
-    tm.textContent=left>0?left:'Tiden er gået!';tm.classList.toggle('low',left<=5);
+    tm.textContent=left>0?left:'Tiden er gået!';tm.classList.toggle('low',left>0&&left<=5);tm.classList.toggle('out',left<=0);
     if(left!==lastLeft){if(left>0&&left<=5)beep('tick');if(left===0)beep('end');lastLeft=left}}
   const cd=$('cd');if(cd){const ms=toMid();cd.textContent=ms>0?hms(ms):'GODT NYTÅR! 🎆';if(ms<=0&&!cd.dataset.f){cd.dataset.f=1;burst(200);setInterval(()=>burst(60),1500)}}}
 setInterval(tick,250);

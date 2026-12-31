@@ -14,28 +14,40 @@ let HOST=null,NSTAT='Starter…';const CONNS=new Set();
 function mkCode(){const A='ABCDEFGHJKLMNPRSTUVXYZ';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c}
 function netStatus(t){NSTAT=t;const e=$('nstat');if(e)e.textContent=t}
 function netHas(i){for(const c of CONNS)if(c.team===i)return true;return false}
-function mkConn(send){const c={team:null,send:o=>{try{send(o)}catch(e){}}};c.close=()=>{if(CONNS.delete(c)&&S)render()};return c}
+function mkConn(send){const c={team:null,seen:Date.now(),send:o=>{try{send(o)}catch(e){}}};c.close=()=>{if(CONNS.delete(c)&&S)render()};return c}
 function netHost(){if(HOST)return;if(!S.code){S.code=mkCode();save()}
   if(NBC){const ch=new BroadcastChannel(PFX+S.code),vc={};HOST=ch;
     ch.onmessage=e=>{const m=e.data;if(!m||m.to)return;let c=vc[m.from];
       if(m.open){if(c)c.close();c=vc[m.from]=mkConn(d=>ch.postMessage({to:m.from,d}));hostConn(c);return}
       if(m.close){if(c)c.close();delete vc[m.from];return}
       if(c)hostMsg(c,m.d)};netStatus('Klar');return}
-  const start=()=>{const p=new Peer(PFX+S.code,peerOpts());HOST=p;
+  hostStart()}
+function hostStart(){const start=hostStart;const p=new Peer(PFX+S.code,peerOpts());HOST=p;
     p.on('open',()=>netStatus('Klar – telefonerne kan forbinde'));
     p.on('connection',dc=>{const c=mkConn(d=>{if(dc.open)dc.send(d)});
       dc.on('open',()=>hostConn(c));dc.on('data',d=>hostMsg(c,d));dc.on('close',c.close);dc.on('error',c.close)});
     p.on('disconnected',()=>{netStatus('Forbinder igen…');setTimeout(()=>{if(!p.destroyed)p.reconnect()},1500)});
     p.on('error',e=>{if(e.type==='peer-unavailable')return;netStatus('Ingen forbindelse ('+e.type+') – prøver igen…');
-      if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy();if(HOST===p)HOST=null;setTimeout(()=>{if(!HOST)start()},3000)}})};
-  start()}
+      if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy();if(HOST===p)HOST=null;setTimeout(()=>{if(!HOST)start()},3000)}})}
+// vagthund: tavlen holder selv forbindelsen i live (fx efter iPad'en har sovet)
+function hostWatch(){if(!S||!S.net||NBC)return;if(!HOST){hostStart();return}
+  if(HOST.destroyed){HOST=null;hostStart()}else if(HOST.disconnected){netStatus('Forbinder igen…');try{HOST.reconnect()}catch(e){HOST.destroy();HOST=null;hostStart()}}
+  for(const c of[...CONNS])if(Date.now()-c.seen>12000)c.close()}
+setInterval(hostWatch,4000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(CLIENT)cConnect(true);else hostWatch()}});
+function hostRestart(){if(NBC)return;for(const c of[...CONNS])c.close();if(HOST&&HOST.destroy)HOST.destroy();HOST=null;netStatus('Genstarter…');setTimeout(hostStart,1500)}
 function hostConn(c){CONNS.add(c);sendTo(c);render()}
 function sendTo(c){c.send({t:'view',v:view(c.team)})}
 let syncT=0;function netSync(){if(!S||!S.net)return;for(const c of CONNS)sendTo(c);syncT=Date.now()}
 setInterval(()=>{if(S&&S.net&&Date.now()-syncT>2500)netSync()},1000);
-function hostMsg(c,m){if(!m||typeof m!=='object')return;
-  if(m.t==='hello'){const t=m.team;c.team=(Number.isInteger(t)&&t>=0&&t<3)?t:null;sendTo(c);render();return}
-  if(m.t==='cmd'&&c.team!=null)netCmd(c.team,m.c,m.x)}
+function hostMsg(c,m){if(!m||typeof m!=='object')return;c.seen=Date.now();if(!CONNS.has(c))CONNS.add(c);if(m.t==='ping')return;
+  if(m.t==='hello'){const t=m.team;c.team=(Number.isInteger(t)&&t>=0&&t<3)?t:null;
+    // en ny telefon overtager holdet (fx hvis den gamle har mistet forbindelsen)
+    if(c.team!=null)for(const o of CONNS)if(o!==c&&o.team===c.team){o.team=null;o.send({t:'kicked'})}
+    sendTo(c);render();return}
+  // hvert tryk kvitteres; et tryk sendt igen efter genforbindelse udføres kun én gang
+  if(m.t==='cmd'&&c.team!=null){if(m.id==null||LASTID[c.team]!==m.id){LASTID[c.team]=m.id;netCmd(c.team,m.c,m.x)}c.send({t:'ack',id:m.id});sendTo(c)}}
+const LASTID={};
 function netCmd(t,c,x){const ro=PHASES.includes(S.ph)?roles():{},is=r=>ro[r]===t;
   switch(c){
     case 'pick':if(S.ph==='board'&&is('a')&&/^\d+-\d+$/.test(x)&&!S.used[S.r+':'+x]){const[ci,qi]=x.split('-').map(Number);if(R().cats[ci]&&R().cats[ci].qs[qi])act(()=>pickTile(x))}break;
@@ -74,45 +86,57 @@ function netPanel(){const url=joinUrl();let svg='';try{const q=qrcode(0,'M');q.a
   <div class="list">${S.teams.map((t,i)=>`<div>${netHas(i)?'<span class="on">✓ 📱</span>':'<span class="off">⏳</span>'} ${tn(i)}</div>`).join('')}</div>
   <div class="mut" id="nstat">${esc(NSTAT)}</div></div>`}
 function netModal(){modal(`<h2>📱 Telefoner</h2>${netPanel()}
-  <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="man" ${S.manual?'checked':''} style="width:24px;height:24px"> Vis svar og dømme-knapper på tavlen også (nødløsning)</label>`);
-  $('man').onchange=e=>{S.manual=e.target.checked;save();render()}}
+  <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="man" ${S.manual?'checked':''} style="width:24px;height:24px"> Vis svar og dømme-knapper på tavlen også (nødløsning)</label>
+  <button id="hrs">↻ Genstart forbindelsen</button><p class="mut">Telefonerne forbinder selv igen bagefter.</p>`);
+  $('man').onchange=e=>{S.manual=e.target.checked;save();render()};$('hrs').onclick=()=>{hostRestart();$('modal').classList.add('hide')}}
 
 /* ================= holdets telefon ================= */
-let CV=null,CC=null,CT=null,CSIG='',cLast=0,cPeer=null,cBC=null,cMsg='Forbinder til tavlen…',cTmp=null,cDraft='',cPrevRole='',cRebet=false;
+let cKick='',cPend=null,CV=null,CC=null,CT=null,CSIG='',cLast=0,cPeer=null,cBC=null,cMsg='Forbinder til tavlen…',cTmp=null,cDraft='',cPrevRole='',cRebet=false;
 const CKEY='nyt26-hold-'+CLIENT;
 function clientInit(){document.body.classList.add('client');const t=sessionStorage.getItem(CKEY);CT=t==null||t===''?null:+t;
-  document.title='Nytårs-Jeopardy · hold';cConnect();setInterval(()=>{if(Date.now()-cLast>7000)cConnect()},2000);setInterval(cTick,250);cRender()}
-function cConnect(){cLast=Date.now();
+  document.title='Nytårs-Jeopardy · hold';cConnect();setInterval(()=>{if(CC)CC.send({t:'ping'});if(Date.now()-cLast>7000)cConnect(true)},2000);setInterval(cTick,250);cRender()}
+function cConnect(force){cLast=Date.now();
   if(NBC){if(cBC){try{cBC.postMessage({from:cBC.id,close:1});cBC.close()}catch(e){}}
     const ch=new BroadcastChannel(PFX+CLIENT);ch.id=Math.random().toString(36).slice(2);cBC=ch;
     ch.onmessage=e=>{if(e.data&&e.data.to===ch.id)cData(e.data.d)};CC={send:d=>ch.postMessage({from:ch.id,d})};
     ch.postMessage({from:ch.id,open:1});CC.send({t:'hello',team:CT});return}
+  // ingen svar fra tavlen: start helt forfra med en ny forbindelse
+  if(force&&cPeer){try{cPeer.destroy()}catch(e){}cPeer=null;CC=null}
   if(!cPeer||cPeer.destroyed){cPeer=new Peer(peerOpts());const p=cPeer;
     p.on('open',()=>cDial());p.on('disconnected',()=>{if(!p.destroyed)p.reconnect()});
     p.on('error',e=>{cMsg=e.type==='peer-unavailable'?'Tavlen svarer ikke – er spillet startet på tavlen, og er koden rigtig?':'Ingen forbindelse ('+e.type+') – prøver igen…';cRender();
       if(['network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy()}})}
   else if(cPeer.open)cDial()}
-function cDial(){const dc=cPeer.connect(PFX+CLIENT,{reliable:true});
-  dc.on('open',()=>{CC={send:d=>{if(dc.open)dc.send(d)},dc};cMsg='';CC.send({t:'hello',team:CT})});
+function cDial(){const dc=cPeer.connect(PFX+CLIENT,{reliable:true,serialization:'json'});
+  dc.on('open',()=>{CC={send:d=>{if(dc.open)dc.send(d)},dc};cMsg='';CC.send({t:'hello',team:CT});
+    if(cPend&&Date.now()-cPend.at<20000)CC.send({t:'cmd',c:cPend.c,x:cPend.x,id:cPend.id})});
   dc.on('data',cData);dc.on('close',()=>{if(CC&&CC.dc===dc){CC=null;cMsg='Forbindelsen blev afbrudt – forbinder igen…';cRender()}})}
 addEventListener('pagehide',()=>{if(cBC)cBC.postMessage({from:cBC.id,close:1});if(HOST&&HOST.destroy)HOST.destroy()});
-function cData(m){cLast=Date.now();if(!m||m.t!=='view')return;CV=m.v;CV.got=Date.now();cMsg='';
+function cData(m){cLast=Date.now();if(!m)return;
+  if(m.t==='kicked'){CT=null;sessionStorage.setItem(CKEY,'');cKick='En anden telefon har overtaget holdet. Vælg hold igen, hvis det var en fejl.';CSIG='';cRender();return}if(m.t==='ack'){if(cPend&&cPend.id===m.id){cPend=null;CSIG=''}return}
+  if(m.t!=='view')return;CV=m.v;CV.got=Date.now();if(cMsg){cMsg='';CSIG=''}
   const sig=JSON.stringify(CV,(k,x)=>k==='left'||k==='got'?undefined:x);if(sig!==CSIG){CSIG=sig;cRender()}}
-const cSend=(c,x)=>{if(CC)CC.send({t:'cmd',c,x})};
-function cPickTeam(i){CT=i;sessionStorage.setItem(CKEY,i==null?'':i);if(CC)CC.send({t:'hello',team:CT});CSIG='';cRender()}
-function cTick(){const tm=$('tm');if(!tm||!CV)return;const left=CV.ph==='fq'?CV.fin.left:CV.cur&&CV.cur.left;
-  const s=Math.ceil(((left||0)-(Date.now()-CV.got))/1000);tm.textContent=s>0?s:'Tiden er gået!';tm.classList.toggle('low',s<=5)}
+// hvert tryk sendes til tavlen; kommer der ikke svar, forbinder telefonen igen og sender trykket igen
+function cSend(c,x){cPend={c,x,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+  if(CC)CC.send({t:'cmd',c,x,id:cPend.id});else{cMsg='Ingen forbindelse – forbinder igen…';cConnect(true)}
+  CSIG='';cRender()}
+function cPickTeam(i){CT=i;cKick='';sessionStorage.setItem(CKEY,i==null?'':i);if(CC)CC.send({t:'hello',team:CT});CSIG='';cRender()}
+function cTick(){if(cPend&&Date.now()-cPend.at>3500&&!cPend.retried){cPend.retried=1;cMsg='Tavlen svarede ikke – forbinder igen…';cRender();cConnect(true)}
+  if(cPend&&Date.now()-cPend.at>20000){cPend=null;cMsg='Trykket nåede ikke frem – prøv igen';CSIG='';cRender()}
+  const tm=$('tm');if(!tm||!CV)return;const left=CV.ph==='fq'?CV.fin.left:CV.cur&&CV.cur.left;
+  const s=Math.ceil(((left||0)-(Date.now()-CV.got))/1000);tm.textContent=s>0?s:'Tiden er gået!';tm.classList.toggle('low',s>0&&s<=5);tm.classList.toggle('out',s<=0)}
 function cTop(){const v=CV;$('top').innerHTML=v.teams.map((m,i)=>{const r=v.ro?(v.ro.h===i?'h':v.ro.a===i?'a':'s'):'';
     return `<div class="sc ${r} ${i===CT?'me':''}"><div class="n">${i===CT?'⭐ ':''}${esc(m.name)}</div><div class="p">${fmt(m.score)}</div><div class="role">${r?ROLE[r]:''}</div></div>`}).join('');
-  $('info').innerHTML=`<span>${v.round?`Runde ${v.round.n}/${v.round.of}: <b>${esc(v.round.title)}</b>`:'<b>Nytårs-Jeopardy</b>'}</span><button class="netb" id="cswap">Skift hold</button>`;$('cswap').onclick=()=>cPickTeam(null)}
+  $('info').innerHTML=`<span>${v.round?`Runde ${v.round.n}/${v.round.of}: <b>${esc(v.round.title)}</b>`:'<b>Nytårs-Jeopardy</b>'}</span><button class="netb" id="crc">${CC&&!cMsg?'🟢':'🔴'} Forbind igen</button><button class="netb" id="cswap">Skift hold</button>`;$('cswap').onclick=()=>cPickTeam(null);$('crc').onclick=cReconnect}
+function cReconnect(){cMsg='Forbinder igen…';CSIG='';cRender();cConnect(true)}
 const T=i=>esc(CV.teams[i].name);
 function cStake(min,mx,init,label,cb){cTmp=cTmp==null?init:cTmp;return{html:`<div class="stake" id="stv">${fmt(cTmp)}</div><input type="range" id="st" min="${min}" max="${mx}" step="100" value="${cTmp}">
   <div class="row"><button data-d="-500">−500</button><button data-d="-100">−100</button><button data-d="100">+100</button><button data-d="500">+500</button></div><p class="mut center">Højst ${fmt(mx)} point</p><button class="gold big" id="sgo">${label}</button>`,
   bind(){const set=x=>{cTmp=Math.max(min,Math.min(mx,x));$('stv').textContent=fmt(cTmp);$('st').value=cTmp};$('st').oninput=e=>set(+e.target.value);
     $('app').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>set(cTmp+ +b.dataset.d));$('sgo').onclick=()=>{cb(cTmp);cTmp=null}}}}
-function cRender(){const a=$('app'),foc=document.activeElement&&document.activeElement.id==='fans';
-  if(!CV){$('top').innerHTML='';$('info').innerHTML='';a.innerHTML=`<h1>🎆 Nytårs-Jeopardy</h1><div class="code">${esc(CLIENT)}</div><p class="center">${esc(cMsg)}</p>`;return}
-  if(CT==null||CT>2){$('top').innerHTML='';$('info').innerHTML='';a.innerHTML=`<h1>Hvilket hold er I?</h1><div class="list">${CV.teams.map((t,i)=>`<button class="big ${CV.taken.includes(i)?'':'gold'}" data-t="${i}">${esc(t.name)}${CV.taken.includes(i)?' (har allerede en telefon)':''}</button>`).join('')}</div>`;
+function cRender(){const y=scrollY;requestAnimationFrame(()=>scrollTo(0,y));const a=$('app'),foc=document.activeElement&&document.activeElement.id==='fans';
+  if(!CV){$('top').innerHTML='';$('info').innerHTML='';a.innerHTML=`<h1>🎆 Nytårs-Jeopardy</h1><div class="code">${esc(CLIENT)}</div><p class="center">${esc(cMsg)}</p><button class="gold big" id="crc2">↻ Forbind igen</button>`;$('crc2').onclick=cReconnect;return}
+  if(CT==null||CT>2){$('top').innerHTML='';$('info').innerHTML='';a.innerHTML=`${cKick?`<div class="banner o">${esc(cKick)}</div>`:''}<h1>Hvilket hold er I?</h1><div class="list">${CV.teams.map((t,i)=>`<button class="big ${CV.taken.includes(i)?'':'gold'}" data-t="${i}">${esc(t.name)}${CV.taken.includes(i)?'<br><small>har en telefon – tryk for at overtage</small>':''}</button>`).join('')}</div><p class="center mut">Har jeres telefon mistet forbindelsen? Vælg bare jeres hold her – så overtager denne telefon.</p>`;
     a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>cPickTeam(+b.dataset.t));return}
   cTop();const v=CV,c=v.cur,me=T(CT);let h='';
   if(v.role&&v.role!==cPrevRole){if(v.role==='h'||(v.role==='a'&&v.ph==='board'))try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}}cPrevRole=v.role||'';
@@ -135,8 +159,8 @@ function cRender(){const a=$('app'),foc=document.activeElement&&document.activeE
         `<div class="foot"><button class="small" id="cswapq" ${c.canSwap?'':'disabled'}>Byt spørgsmål</button><button class="small" id="cundo">↶ Fortryd</button></div>`}
       else if(v.role==='a')h+=c.closest?`<div class="banner">Sig jeres tal højt!</div>`:`<div class="banner">🙋 Svar højt!</div>`+(c.hint?`<div class="hintbox">💡 Hint: ${esc(c.hint)}</div>`:'')+(c.dd?'':`<button id="chint" ${c.canHint?'':'disabled'}>💡 Brug joker: hint (${v.teams[CT].hints} tilbage, halve point)</button>`);
       else h+=c.closest?`<div class="banner o">Sig jeres tal højt – tættest på vinder!</div>`:`<div class="banner o">🦊 Vær klar – svarer ${T(v.ro.a)} forkert, får I chancen!</div>`;break;
-    case 'steal':h=qc()+`<div class="timer" id="tm"></div>`;
-      if(v.role==='h')h+=`<div class="banner o">🦊 ${T(v.ro.s)} kan stjæle ${fmt(c.worth)} point</div>`+ans()+judgeB+`<div class="foot"><span></span><button class="small" id="cundo">↶ Fortryd</button></div>`;
+    case 'steal':h=(v.role==='h'?`<div class="banner" style="background:var(--bad);color:#fff">✗ ${T(v.ro.a)} svarede forkert – det er registreret</div><div class="banner o" style="font-size:22px">🦊 Nu svarer <b>${T(v.ro.s)}</b> – døm DERES svar</div>`:'')+qc()+`<div class="timer" id="tm"></div>`;
+      if(v.role==='h')h+=ans()+judgeB+`<div class="foot"><span></span><button class="small" id="cundo">↶ Fortryd</button></div>`;
       else if(v.role==='s')h+=`<div class="banner o">🦊 STJÆL NU! Svar højt for ${fmt(c.worth)} point</div>`;else h+=`<div class="banner">Øv! ${T(v.ro.s)} får chancen…</div>`;break;
     case 'rev':{const r=c.res,txt=r.t.length?r.t.map(i=>`${T(i)} ${r.d>=0?'+':''}${fmt(r.d)}`).join(' · '):'Ingen fik point';
       h=qc()+`<div class="ans"><div class="mut">Det rigtige svar</div><div class="a">${esc(c.a)}</div></div><div class="res" style="color:${r.d<0?'var(--bad)':r.t.length?'var(--ok)':'var(--mut)'}">${txt}</div>${c.f?`<div class="fact">🗞️ ${esc(c.f)}</div>`:''}`;
@@ -151,7 +175,8 @@ function cRender(){const a=$('app'),foc=document.activeElement&&document.activeE
       <p class="center">Jeres svar: »${esc(F.myAns||'–')}« · indsats ${fmt(F.mine||0)}</p>${ok==null?'<p class="center mut">Tavlen dømmer…</p>':`<div class="res" style="color:${ok?'var(--ok)':'var(--bad)'}">${ok?'Rigtigt! +':'Forkert −'}${fmt(F.mine||0)}</div>`}`;break}
     case 'tie':h=`<h1>Uafgjort!</h1><p class="center">Omspillet foregår på tavlen.</p>`;break;
     case 'end':h=`<div class="end">${v.win===CT?'🏆 I vandt! 🏆':'🏆 '+T(v.win)+' vinder!'}</div><p class="center">Godt nytår! 🎆</p>`;if(v.win===CT)burst(80);break}
-  a.innerHTML=(cMsg?`<div class="banner o">${esc(cMsg)}</div>`:'')+h;
+  a.innerHTML=(cMsg?`<div class="banner o">${esc(cMsg)} <button class="small" id="crc3">↻ Forbind igen</button></div>`:'')+(cPend?'<div class="banner wait">Sender…</div>':'')+h;
+  if($('crc3'))$('crc3').onclick=cReconnect;if(cPend)a.querySelectorAll('button:not(#crc3)').forEach(b=>b.disabled=true);
   a.querySelectorAll('.tile:not(.used)').forEach(b=>b.onclick=()=>cSend('pick',b.dataset.k));
   a.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>cSend('judge',b.dataset.j==='1'));
   a.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cSend('closest',b.dataset.c));
