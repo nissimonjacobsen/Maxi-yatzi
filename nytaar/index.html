@@ -129,8 +129,18 @@ function beep(k){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)
   const P={ok:[[660,0,.12],[880,.12,.25]],bad:[[220,0,.35]],tick:[[1000,0,.05]],end:[[300,0,.5]],pop:[[520,0,.08]],dd:[[523,0,.15],[659,.15,.15],[784,.3,.15],[1047,.45,.4]]}[k]||[];
   for(const [f,d,l] of P){const o=AC.createOscillator(),g=AC.createGain();o.type=k==='bad'||k==='end'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.25,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+l);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+l+.05)}}catch(e){}}
 // skærmen må ikke slukke midt i spillet
-let WL=null;async function wake(){try{if('wakeLock' in navigator&&!WL&&document.visibilityState==='visible'){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>WL=null)}}catch(e){}}
-document.addEventListener('visibilitychange',wake);document.addEventListener('pointerdown',wake,{once:true});
+// skærmen må ikke slukke – hverken på tavlen eller telefonerne.
+// Skærmlås (Wake Lock) bedes om igen ved hvert tryk, hvert halve minut og når siden vises igen;
+// på iPad/iPhone kører desuden en lille lydløs, usynlig video i løkke (virker også på ældre iOS).
+let WL=null,WV=null;const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function wakeVideo(){if(!WV){WV=document.createElement('video');WV.src='wake.mp4';WV.muted=true;WV.loop=true;WV.playsInline=true;
+  WV.setAttribute('playsinline','');WV.setAttribute('muted','');WV.setAttribute('aria-hidden','true');
+  WV.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';document.body.appendChild(WV)}
+  if(WV.paused)WV.play().catch(()=>{})}
+async function wake(){if(document.visibilityState!=='visible')return;
+  if(IOS||!('wakeLock' in navigator))wakeVideo();
+  if('wakeLock' in navigator&&!WL){try{WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}catch(e){wakeVideo()}}}
+document.addEventListener('visibilitychange',wake);document.addEventListener('pointerdown',wake);document.addEventListener('click',wake);setInterval(wake,30000);
 
 /* ---------- topbjælke ---------- */
 function topBar(){const t=$('top');if(S.ph==='setup'){t.innerHTML='';$('info').innerHTML='';return}

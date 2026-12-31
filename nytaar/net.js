@@ -91,10 +91,10 @@ function netModal(){modal(`<h2>📱 Telefoner</h2>${netPanel()}
   $('man').onchange=e=>{S.manual=e.target.checked;save();render()};$('hrs').onclick=()=>{hostRestart();$('modal').classList.add('hide')}}
 
 /* ================= holdets telefon ================= */
-let cKick='',cPend=null,CV=null,CC=null,CT=null,CSIG='',cLast=0,cPeer=null,cBC=null,cMsg='Forbinder til tavlen…',cTmp=null,cDraft='',cPrevRole='',cRebet=false;
+let cNF=false,cHad=false,cKick='',cPend=null,CV=null,CC=null,CT=null,CSIG='',cLast=0,cPeer=null,cBC=null,cMsg='Forbinder til tavlen…',cTmp=null,cDraft='',cPrevRole='',cRebet=false;
 const CKEY='nyt26-hold-'+CLIENT;
 function clientInit(){document.body.classList.add('client');const t=sessionStorage.getItem(CKEY);CT=t==null||t===''?null:+t;
-  document.title='Nytårs-Jeopardy · hold';cConnect();setInterval(()=>{if(CC)CC.send({t:'ping'});if(Date.now()-cLast>7000)cConnect(true)},2000);setInterval(cTick,250);cRender()}
+  document.title='Nytårs-Jeopardy · hold';cConnect();setInterval(()=>{if(CC)CC.send({t:'ping'});if(Date.now()-cLast>(cHad?9000:25000))cConnect(true)},2000);setInterval(cTick,250);cRender()}
 function cConnect(force){cLast=Date.now();
   if(NBC){if(cBC){try{cBC.postMessage({from:cBC.id,close:1});cBC.close()}catch(e){}}
     const ch=new BroadcastChannel(PFX+CLIENT);ch.id=Math.random().toString(36).slice(2);cBC=ch;
@@ -102,19 +102,22 @@ function cConnect(force){cLast=Date.now();
     ch.postMessage({from:ch.id,open:1});CC.send({t:'hello',team:CT});return}
   // ingen svar fra tavlen: start helt forfra med en ny forbindelse
   if(force&&cPeer){try{cPeer.destroy()}catch(e){}cPeer=null;CC=null}
-  if(!cPeer||cPeer.destroyed){cPeer=new Peer(peerOpts());const p=cPeer;
-    p.on('open',()=>cDial());p.on('disconnected',()=>{if(!p.destroyed)p.reconnect()});
-    p.on('error',e=>{cMsg=e.type==='peer-unavailable'?'Tavlen svarer ikke – er spillet startet på tavlen, og er koden rigtig?':'Ingen forbindelse ('+e.type+') – prøver igen…';cRender();
+  if(!cPeer||cPeer.destroyed){cStep('1/3 Forbinder til internet-serveren…');cPeer=new Peer(peerOpts());const p=cPeer;
+    p.on('open',()=>{cStep('2/3 Leder efter tavlen med koden '+CLIENT+'…');cDial()});p.on('disconnected',()=>{if(!p.destroyed)p.reconnect()});
+    p.on('error',e=>{if(e.type==='peer-unavailable')cNF=true;cLast=Date.now()-(cHad?0:15000);cMsg=e.type==='peer-unavailable'?'Tavlen med koden '+CLIENT+' blev ikke fundet. Er fluebenet "Hvert hold har sin egen telefon" sat på iPad\'en, og er siden åben dér? Prøver igen…'
+      :e.type==='browser-incompatible'?'Denne browser kan ikke forbinde. Prøv Safari eller Chrome.':'Ingen forbindelse til serveren ('+e.type+') – prøver igen…';cRender();
       if(['network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy()}})}
   else if(cPeer.open)cDial()}
-function cDial(){const dc=cPeer.connect(PFX+CLIENT,{reliable:true,serialization:'json'});
-  dc.on('open',()=>{CC={send:d=>{if(dc.open)dc.send(d)},dc};cMsg='';CC.send({t:'hello',team:CT});
+function cStep(t){if(!cHad||!CC){cMsg=t;cRender()}}
+function cDial(){cNF=false;const dc=cPeer.connect(PFX+CLIENT,{reliable:true,serialization:'json'});
+  setTimeout(()=>{if(!dc.open&&!cHad&&!cNF)cStep('3/3 Opretter forbindelse til tavlen… Bliver det ved: tjek at iPad\'en står med fluebenet "Hvert hold har sin egen telefon", og at telefonen er på samme wifi.')},2500);
+  dc.on('open',()=>{CC={send:d=>{if(dc.open)dc.send(d)},dc};cMsg=cHad?'':'Forbundet – venter på tavlen…';CC.send({t:'hello',team:CT});
     if(cPend&&Date.now()-cPend.at<20000)CC.send({t:'cmd',c:cPend.c,x:cPend.x,id:cPend.id})});
   dc.on('data',cData);dc.on('close',()=>{if(CC&&CC.dc===dc){CC=null;cMsg='Forbindelsen blev afbrudt – forbinder igen…';cRender()}})}
 addEventListener('pagehide',()=>{if(cBC)cBC.postMessage({from:cBC.id,close:1});if(HOST&&HOST.destroy)HOST.destroy()});
 function cData(m){cLast=Date.now();if(!m)return;
   if(m.t==='kicked'){CT=null;sessionStorage.setItem(CKEY,'');cKick='En anden telefon har overtaget holdet. Vælg hold igen, hvis det var en fejl.';CSIG='';cRender();return}if(m.t==='ack'){if(cPend&&cPend.id===m.id){cPend=null;CSIG=''}return}
-  if(m.t!=='view')return;CV=m.v;CV.got=Date.now();if(cMsg){cMsg='';CSIG=''}
+  if(m.t!=='view')return;cHad=true;CV=m.v;CV.got=Date.now();if(cMsg){cMsg='';CSIG=''}
   const sig=JSON.stringify(CV,(k,x)=>k==='left'||k==='got'?undefined:x);if(sig!==CSIG){CSIG=sig;cRender()}}
 // hvert tryk sendes til tavlen; kommer der ikke svar, forbinder telefonen igen og sender trykket igen
 function cSend(c,x){cPend={c,x,at:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
